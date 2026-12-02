@@ -62,7 +62,9 @@ internal class ReaderPanel(private val a:MainActivity,private val surface:Linear
                 box.removeView(body)
                 // it cuts what scrolls past its top and foot, but reaches out to the panel's sides, where rings round chosen tiles sit
                 val side=a.d(18)
-                val fresh=SheetScroll(a,color,30,18).apply{isVerticalScrollBarEnabled=false;overScrollMode=View.OVER_SCROLL_NEVER;clipToPadding=false;setPadding(side,0,side,0);addView(body)}
+                val fresh=SheetScroll(a,color,30,18).apply{isVerticalScrollBarEnabled=false;overScrollMode=View.OVER_SCROLL_NEVER;clipToPadding=false;setPadding(side,0,side,0);addView(body)
+                    // its rows are cut at its own frame: with the panel's own clipping off they would run over the head
+                    addOnLayoutChangeListener{v,l,t,r,b,_,_,_,_->v.clipBounds=android.graphics.Rect(0,0,r-l,b-t)}}
                 box.addView(fresh,LinearLayout.LayoutParams(-1,height).apply{leftMargin=-side;rightMargin=-side})
                 scroll=fresh
             }else{val lp=s.layoutParams as LinearLayout.LayoutParams;lp.height=height;s.layoutParams=lp}
