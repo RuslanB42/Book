@@ -6,7 +6,6 @@ import android.view.*
 import android.widget.*
 import org.json.*
 
-/** The same three navigation sections as the source: contents, notebook and search. */
 /** The same three navigation sections as the source: contents, notebook and search. They open inside the reader's
  *  bottom panel (approved «Правило окон»: the reader's tools live in its panel), the tabs fixed at the top and each
  *  section scrolling under them. */
@@ -27,7 +26,9 @@ internal class ReaderNavigation(private val a:MainActivity,private val r:NativeR
   paneHeight=(r.panel.room()-a.d(38+16)).coerceAtLeast(a.d(200))
   box.addView(pane,LinearLayout.LayoutParams(-1,paneHeight).apply{topMargin=a.d(16);leftMargin=-side;rightMargin=-side})
   fill()
-  r.panel.open(ReaderPanel.Page(r.book.str("title"),box,onLeave={leave()}))
+  // the sections take what the page has (more when it is opened to the whole reader); the tabs stay where they are
+  r.panel.open(ReaderPanel.Page(r.book.str("title"),box,onLeave={leave()},scrolls=false,resize={room->
+   paneHeight=(room-a.d(38+16)).coerceAtLeast(a.d(200));pane.layoutParams=pane.layoutParams.apply{height=paneHeight};pane.requestLayout()}))
   a.observeBook(box,r.book.str("id")){fresh->replaceJson(r.book,fresh);if(selected==1)drawNotebook()}
  }
  // Fully round track and thumb, matching the pills used across the app.
@@ -91,7 +92,8 @@ internal class ReaderNavigation(private val a:MainActivity,private val r:NativeR
   val strip=HorizontalScrollView(a).apply{isHorizontalScrollBarEnabled=false;overScrollMode=View.OVER_SCROLL_NEVER;clipToPadding=false;addView(chips);setPadding(0,a.d(2),0,a.d(4))};column.addView(strip)
   a.space(column,16);notebookResults=a.column().apply{clipChildren=false;clipToPadding=false};column.addView(notebookResults)
   // the cards' shadows are wider than the cards: the list reaches out to the panel's sides
-  pane.addView(scroller(column).apply{clipChildren=false},FrameLayout.LayoutParams(-1,-1))
+  // the list scrolls inside its own frame: nothing may draw over the tabs above it
+  pane.addView(scroller(column),FrameLayout.LayoutParams(-1,-1))
   updateChips(false);drawNotebook()
  }
  private fun selectFilter(index:Int){if(index==filter)return;filter=index;updateChips(true);drawNotebook(true)}

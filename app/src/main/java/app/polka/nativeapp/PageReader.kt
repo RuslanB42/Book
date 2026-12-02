@@ -293,12 +293,12 @@ internal class PageReader(private val a:MainActivity,override val book:JSONObjec
                     r.addView(cell,lp)
                     if(i==page)here=r}
                 grid.addView(r,LinearLayout.LayoutParams(-1,-2).apply{bottomMargin=a.d(14)})}}
-        var room=panel.room()
+        var room=panel.room();var tabsHeight=0
         if(marks().isNotEmpty()){
             val seg=SlidingSegment(a,0,2,Ui.press(a.light),Ui.selected(a.light),Radius.R24)
             fun tint(k:Int){for(i in 0 until seg.childCount)(seg.getChildAt(i) as TextView).setTextColor(if(i==k)a.fg else a.muted)}
             listOf("Все","Закладки").forEachIndexed{k,l->seg.addView(a.text(l,Type.TEXT).apply{gravity=Gravity.CENTER;minHeight=a.d(38);a.press(this);setOnClickListener{seg.choose(k);tint(k);onlyMarks=k==1;fill()}},LinearLayout.LayoutParams(0,-2,1f))}
-            tint(0);box.addView(seg,LinearLayout.LayoutParams(-1,-2).apply{bottomMargin=a.d(16)});room-=a.d(38+16)}
+            tint(0);box.addView(seg,LinearLayout.LayoutParams(-1,-2).apply{bottomMargin=a.d(16)});room-=a.d(38+16);tabsHeight=a.d(38+16)}
         val side=a.d(18)
         val scroll=SheetScroll(a,panel.color,30,18).apply{isVerticalScrollBarEnabled=false;overScrollMode=View.OVER_SCROLL_NEVER;clipToPadding=false;setPadding(side,0,side,a.d(8));addView(grid)}
         box.addView(scroll,LinearLayout.LayoutParams(-1,room.coerceAtLeast(a.d(200))).apply{leftMargin=-side;rightMargin=-side})
@@ -306,7 +306,8 @@ internal class PageReader(private val a:MainActivity,override val book:JSONObjec
         // the grid opens at the page being read (a little of the row before it still showing above)
         here?.let{row->scroll.viewTreeObserver.addOnPreDrawListener(object:android.view.ViewTreeObserver.OnPreDrawListener{override fun onPreDraw():Boolean{
             if(row.height==0)return true;scroll.viewTreeObserver.removeOnPreDrawListener(this);scroll.scrollTo(0,(row.top-a.d(40)).coerceAtLeast(0));return true}})}
-        panel.open(ReaderPanel.Page("Страницы",box))
+        // the grid takes the room the page has, below the segment, and grows when the page is opened to the whole reader
+        panel.open(ReaderPanel.Page("Страницы",box,scrolls=false,resize={h->scroll.layoutParams=scroll.layoutParams.apply{height=(h-tabsHeight).coerceAtLeast(a.d(200))};scroll.requestLayout()}))
     }
     /** «Оформление» for pictures: the reader's panel (brightness), the backdrop, how pages turn and how they fit. */
     /** «Оформление» in the bottom panel, built like the book reader's «Текст» (approved «Текст А»): the backdrop as
