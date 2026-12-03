@@ -36,6 +36,8 @@ internal abstract class ChoiceMark(protected val a:MainActivity,on:Boolean):View
         pressAnim?.cancel();pressAnim=ValueAnimator.ofFloat(press,target).apply{duration=if(p)Motion.FAST else Motion.STANDARD;interpolator=MotionSpec.enter
             addUpdateListener{press=it.animatedValue as Float;invalidate()};start()}}
     private var pressTarget=-1f
+    /** Under the finger a mark grows past its box (the ring stretches); its row must not cut it at the box's edge. */
+    override fun onAttachedToWindow(){super.onAttachedToWindow();(parent as? android.view.ViewGroup)?.clipChildren=false}
     override fun onDetachedFromWindow(){anim?.cancel();pressAnim?.cancel();super.onDetachedFromWindow()}
     protected fun ease(t:Float):Float{val x=t.coerceIn(0f,1f);return 1f-(1f-x)*(1f-x)*(1f-x)}
     /** 0 → 1 → 0 with its top at [at]: the little swell as a mark settles. */
