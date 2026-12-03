@@ -106,7 +106,7 @@ internal class PageReader(private val a:MainActivity,override val book:JSONObjec
         SafeArea.bind(root){i->val s=SafeArea.content(i,false)
             top.layoutParams=(top.layoutParams as FrameLayout.LayoutParams).apply{height=a.d(52)+s.top};top.setPadding(a.d(8)+s.left,a.d(4)+s.top,a.d(8)+s.right,a.d(4))
             bottom.setPadding(a.d(18)+s.left,a.d(8),a.d(18)+s.right,a.d(4)+s.bottom)}
-        dialog.setOnKeyListener{_,code,e->if(code==KeyEvent.KEYCODE_BACK&&e.action==KeyEvent.ACTION_UP){if(panel.depth>0)panel.back() else close();true}else false}
+        dialog.setOnKeyListener{_,code,e->if(code==KeyEvent.KEYCODE_BACK&&e.action==KeyEvent.ACTION_UP){val menu=a.buttonMenu;if(menu!=null)menu.close() else if(panel.depth>0)panel.back() else close();true}else false}
         dialog.setOnDismissListener{finish()}
         setMode(mode,false)
         dialog.show()
@@ -277,7 +277,7 @@ internal class PageReader(private val a:MainActivity,override val book:JSONObjec
     private fun toggleMark(){val m=marks();if(page in m)m.remove(page) else m.add(page);book.put("pageMarks",org.json.JSONArray(m.sorted()));paint();save(false)}
     private fun menu(anchor:View){
         ButtonMenu(a,anchor,listOf(ButtonMenu.Item("check","Статус и полки"){a.statusSheet(book)},ButtonMenu.Item("pen","Изменить данные"){a.metadataEditor(book)},
-            ButtonMenu.Item("download","Скачать файл"){a.exportBook(book,"doc")})).open()
+            ButtonMenu.Item("download","Скачать файл"){a.exportBook(book,"doc")}),host=root).open()
     }
     /** «Страницы» in the bottom panel, like the book reader's contents: every page as a card in a grid (current ringed,
      *  bookmarked ones marked), «Закладки» shows only those; the grid scrolls under the switch and opens at this page. */
