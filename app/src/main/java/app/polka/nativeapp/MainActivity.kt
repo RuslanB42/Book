@@ -97,7 +97,7 @@ class MainActivity : Activity() {
     internal var settingsPage:View?=null
     internal var wordPage:View?=null
     internal var addMenu:AddMenu?=null
-    internal var buttonMenu:ButtonMenu?=null
+    internal var buttonMenu:MenuClosable?=null
     /** A quote's note being written in place (see [NoteFocus]). */
     internal var noteFocus:NoteFocus?=null
     internal var addButton:View?=null

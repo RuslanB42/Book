@@ -276,8 +276,8 @@ internal class PageReader(private val a:MainActivity,override val book:JSONObjec
         go(i,false);if(!reduced){stage.animate().cancel();stage.alpha=.25f;stage.animate().alpha(1f).setDuration(Motion.STANDARD).setInterpolator(MotionSpec.enter).start()}}
     private fun toggleMark(){val m=marks();if(page in m)m.remove(page) else m.add(page);book.put("pageMarks",org.json.JSONArray(m.sorted()));paint();save(false)}
     private fun menu(anchor:View){
-        ButtonMenu(a,anchor,listOf(ButtonMenu.Item("check","Статус и полки"){a.statusSheet(book)},ButtonMenu.Item("pen","Изменить данные"){a.metadataEditor(book)},
-            ButtonMenu.Item("download","Скачать файл"){a.exportBook(book,"doc")}),host=root).open()
+        BarMenu(a,top,anchor,listOf(ButtonMenu.Item("check","Статус и полки"){a.statusSheet(book)},ButtonMenu.Item("pen","Изменить данные"){a.metadataEditor(book)},
+            ButtonMenu.Item("download","Скачать файл"){a.exportBook(book,"doc")})).open()
     }
     /** «Страницы» in the bottom panel, like the book reader's contents: every page as a card in a grid (current ringed,
      *  bookmarked ones marked), «Закладки» shows only those; the grid scrolls under the switch and opens at this page. */

@@ -15,10 +15,9 @@ import kotlin.math.*
  * corner, its rows go, what is left rounds into a drop over the button, and the button swallows it, swollen for a
  * moment and springing back to its size. The page dims under it. A destructive row comes last, red, after a thin line.
  * [inset]: how far inside the anchor its round is drawn (a 40 dp button in a 48 dp tap), so the drop starts and ends
- * on what is seen. [host]: the layer the menu is drawn in, the one the anchor stands in (a reader that covers the app
- * has its own).
+ * on what is seen.
  */
-internal class ButtonMenu(private val a:MainActivity,private val anchor:View,private val items:List<Item>,private val inset:Int=0,private val host:FrameLayout=a.root){
+internal class ButtonMenu(private val a:MainActivity,private val anchor:View,private val items:List<Item>,private val inset:Int=0):MenuClosable{
     class Item(val icon:String,val label:String,val destructive:Boolean=false,val act:()->Unit)
     private var view:MenuView?=null
     private var clock:ValueAnimator?=null
@@ -29,7 +28,7 @@ internal class ButtonMenu(private val a:MainActivity,private val anchor:View,pri
         if(anchor.width==0||!anchor.isShown||items.isEmpty())return
         a.buttonMenu?.close();a.buttonMenu=this
         val v=MenuView();view=v
-        host.addView(v,FrameLayout.LayoutParams(-1,-1))
+        a.root.addView(v,FrameLayout.LayoutParams(-1,-1))
         anchor.visibility=View.INVISIBLE
         if(reduced){v.card(1f,1f,1f);return}
         val spring=Motion.expand;val total=CARD_AT+spring.duration
@@ -47,13 +46,13 @@ internal class ButtonMenu(private val a:MainActivity,private val anchor:View,pri
     }
 
     /** [then]: what was chosen, started while the menu is still going back into the button. */
-    fun close(then:(()->Unit)?=null){if(closing)return;closing=true
+    override fun close(then:(()->Unit)?){if(closing)return;closing=true
         if(a.buttonMenu===this)a.buttonMenu=null
         val v=view?:run{then?.invoke();return}
         clock?.cancel()
         fun done(){(v.parent as? ViewGroup)?.removeView(v);anchor.visibility=View.VISIBLE}
         if(reduced){done();then?.invoke();return}
-        then?.let{go->host.postDelayed({go()},120)}
+        then?.let{go->a.root.postDelayed({go()},120)}
         val g0=v.grow;val d0=v.dim
         clock=ValueAnimator.ofFloat(0f,LANDS.toFloat()).apply{duration=LANDS;interpolator=LinearInterpolator()
             addUpdateListener{val ms=it.animatedValue as Float
@@ -97,14 +96,14 @@ internal class ButtonMenu(private val a:MainActivity,private val anchor:View,pri
             setWillNotDraw(false);clipChildren=false;isClickable=true
             // above everything on the page, sheets that stand raised included (no shadow of its own: it draws its shade)
             outlineProvider=null;elevation=a.d(48).toFloat()
-            val at=IntArray(2);val base=IntArray(2);anchor.getLocationInWindow(at);host.getLocationInWindow(base)
+            val at=IntArray(2);val base=IntArray(2);anchor.getLocationInWindow(at);a.root.getLocationInWindow(base)
             val l=(at[0]-base[0]).toFloat();val tp=(at[1]-base[1]).toFloat()
             whole=RectF(l,tp,l+anchor.width,tp+anchor.height)
             from=RectF(whole).apply{inset(inset.toFloat(),inset.toFloat())}
             items.forEachIndexed{i,it->if(it.destructive&&i>0&&!items[i-1].destructive)divider();row(it)}
-            val w=min(a.d(262).toFloat(),host.width-a.d(24).toFloat())
+            val w=min(a.d(262).toFloat(),a.root.width-a.d(24).toFloat())
             val h=a.d(6)*2f+Size.row(a,52)*rows.size+column.childCount.minus(rows.size)*a.d(13)
-            right=from.centerX()>host.width/2f;down=from.centerY()<host.height/2f
+            right=from.centerX()>a.root.width/2f;down=from.centerY()<a.root.height/2f
             val x0=if(right)from.right-w else from.left;val y0=if(down)from.top else from.bottom-h
             to=RectF(x0,y0,x0+w,y0+h)
             // the button as it is now: it swells, then its dots fade into the drop
