@@ -23,6 +23,18 @@ internal fun MainActivity.floatCard(v:View,radiusDp:Int=24,color:Int=Ui.card(lig
     val r=d(radiusDp).toFloat();v.background=Floating(this,android.graphics.drawable.GradientDrawable().apply{setColor(color);cornerRadius=r},r,lift/(if(light)8f else 10f));v.elevation=d(lift).toFloat()
     v.outlineProvider=object:ViewOutlineProvider(){override fun getOutline(view:View,o:Outline){o.setRoundRect(0,0,view.width,view.height,r)}}
     noNativeShadow(v)
+    letShadeOut(v)
+}
+/** The shade a card casts reaches past the card, so everything between the card and its scroller must let it out: a
+ *  parent that clips to its padding or to its bounds cut the shade off in a rectangle the width of the card. The scroller
+ *  itself keeps clipping to its own bounds (only its padding is let go), or the content would run over the head above it. */
+internal fun letShadeOut(v:View){
+    fun go(){val chain=mutableListOf<ViewGroup>();var p=v.parent
+        while(p is ViewGroup){if(p is android.widget.ScrollView||p is androidx.core.widget.NestedScrollView){p.clipToPadding=false;chain.forEach{it.clipChildren=false;it.clipToPadding=false};return};chain.add(p);p=p.parent}
+        (v.parent as? ViewGroup)?.let{it.clipChildren=false;it.clipToPadding=false}}
+    if(v.isAttachedToWindow)go() else v.addOnAttachStateChangeListener(object:View.OnAttachStateChangeListener{
+        override fun onViewAttachedToWindow(x:View){v.removeOnAttachStateChangeListener(this);go()}
+        override fun onViewDetachedFromWindow(x:View){}})
 }
 /**
  * A quote card's face (approved «тон и кромка», without the edge): in a pile a card is lighter the higher it lies
