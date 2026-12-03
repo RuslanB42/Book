@@ -77,7 +77,7 @@ internal class RadioMark(a:MainActivity,on:Boolean):ChoiceMark(a,on){
         c.save();c.scale(1f+.16f*press,1f-.06f*press,w/2f,h/2f)
         // how much of the mark is ink (0: only the empty ring) and how big its hole is (0: a whole dot)
         val ink:Float;val open:Float
-        if(leaving){val u=1f-v;open=hole*(1f-ease(u/.4f));ink=1f-ease((u-.3f)/.7f)}
+        if(leaving){val u=ease(1f-v);open=hole+(outer*.85f-hole)*u;ink=1f-ease(u/.9f)}
         else{ink=ease(v/.45f);open=hole+(outer*.85f-hole)*(1f-ease(v))-hole*.18f*bump(v,.72f)}
         if(ink<1f){p.style=Paint.Style.STROKE;p.strokeWidth=k;p.color=outline;p.alpha=(Color.alpha(outline)*(1f-ink)).toInt();c.drawCircle(w/2f,h/2f,r,p)}
         if(ink>0f){val rw=(outer-open).coerceIn(.5f,outer);p.style=Paint.Style.STROKE;p.strokeWidth=rw;p.color=a.fg;p.alpha=(255*(.25f+.75f*ink)*min(1f,ink*4f)).toInt()

@@ -25,7 +25,7 @@ internal fun MainActivity.setBookStatus(book:JSONObject,state:String){
     val latest=books.firstOrNull{it.str("id")==book.str("id")}?:book
     val was=Library.status(latest);if(was==state)return
     val now=System.currentTimeMillis();val c=latest.copyJson().put("state",state)
-    if(state=="done")c.put("completedAt",now)
+    if(state=="done"){c.put("completedAt",now);freshRead.add(latest.str("id"))}
     if(state=="reading"&&was=="want"&&c.optLong("startedAt")==0L)c.put("startedAt",now)
     saveBook(c)
 }

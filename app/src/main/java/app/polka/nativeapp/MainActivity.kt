@@ -26,6 +26,8 @@ class MainActivity : Activity() {
     private var bootFinished = false
     var prefs = JSONObject()
     var books = listOf<JSONObject>()
+    /** Books just marked read: their check on the cover comes in with a motion, once. */
+    internal val freshRead=mutableSetOf<String>()
     val covers = object:android.util.LruCache<String,Bitmap>((Runtime.getRuntime().maxMemory()/1024/4).toInt().coerceAtLeast(16*1024)) { override fun sizeOf(key:String,value:Bitmap)=value.allocationByteCount/1024 }
     lateinit var root: FrameLayout
     lateinit var page: LinearLayout
@@ -480,7 +482,7 @@ class MainActivity : Activity() {
         fun bar(b:JSONObject)=!read(b)&&(b.optJSONObject("progress")?.optDouble("pct") ?: 0.0)>0
         fun cell(index:Int):View { val book=list[index];return col().apply {
             clipChildren=false;clipToPadding=false
-            addView(CoverView(this@MainActivity,book,cover(book)).apply{readMark=read(book)},LinearLayout.LayoutParams(-1,-2))
+            addView(CoverView(this@MainActivity,book,cover(book)).apply{readMark=read(book);if(readMark&&freshRead.contains(book.str("id")))markIntro={freshRead.remove(book.str("id"))}},LinearLayout.LayoutParams(-1,-2))
             space(this,16); addView(text(book.str("title"),Type.TEXT).apply { maxLines=2; ellipsize=android.text.TextUtils.TruncateAt.END }); space(this,4); addView(text(authors(book),Type.TEXT,muted).apply { maxLines=1; ellipsize=android.text.TextUtils.TruncateAt.END }); if(bar(book)) { space(this,12); progressRow(this,book,true) }
             setOnClickListener { detail(book,this) }; contentDescription="${book.str("title")}, ${authors(book)}"; tag="grid:"+book.str("id")
         } }

@@ -63,13 +63,26 @@ class CoverView(context: Context, private val book: JSONObject, private val imag
     /** How much of the check shows (a cover flying from a shelf's fan into its place gets it on the way). */
     internal var markAlpha=1f
         set(v){val n=v.coerceIn(0f,1f);if(n!=field){field=n;if(readMark)invalidate()}}
+    /** How far the check has come when a book has just been marked read (0..1): the disc pops in, then the check draws itself. */
+    private var markGrow=1f
+    /** Set to play the check's coming once, the first time it is drawn; called when it starts. */
+    internal var markIntro:(()->Unit)?=null
+    private fun playMark(){val reduced=(context as? MainActivity)?.reducedMotion==true;if(reduced)return
+        markGrow=0f;android.animation.ValueAnimator.ofFloat(0f,1f).apply{duration=Motion.EMPHASIS+120;interpolator=android.view.animation.LinearInterpolator()
+            addUpdateListener{markGrow=it.animatedValue as Float;invalidate()};addListener(object:android.animation.AnimatorListenerAdapter(){override fun onAnimationEnd(x:android.animation.Animator){markGrow=1f;invalidate()}});start()}}
+    private val markPop=android.view.animation.OvershootInterpolator(2.2f)
+    private val markMeasure=PathMeasure();private val markPart=Path()
     private val markPaint=Paint(Paint.ANTI_ALIAS_FLAG)
     private fun mark(c:Canvas,a:MainActivity?){if(!readMark||a==null||markAlpha<=0f)return
+        markIntro?.let{markIntro=null;playMark();it()}
         val w=width.toFloat();val s=w*.176f;val m=w*.059f;val cx=w-m-s/2f;val cy=height-m-s/2f;val al=(markAlpha*255).toInt()
-        markPaint.color=a.fg;markPaint.alpha=al;c.drawCircle(cx,cy,s/2f,markPaint)
+        val disc=markPop.getInterpolation((markGrow/.55f).coerceIn(0f,1f));val tick=((markGrow-.4f)/.6f).coerceIn(0f,1f).let{1f-(1f-it)*(1f-it)*(1f-it)}
+        markPaint.color=a.fg;markPaint.alpha=(al*minOf(1f,markGrow*6f)).toInt();markPaint.style=Paint.Style.FILL;c.drawCircle(cx,cy,s/2f*disc,markPaint)
         val k=s*.58f/24f;val ox=cx-12f*k;val oy=cy-12f*k
         markPaint.color=a.bg;markPaint.alpha=al;markPaint.style=Paint.Style.STROKE;markPaint.strokeWidth=2.6f*k;markPaint.strokeCap=Paint.Cap.ROUND;markPaint.strokeJoin=Paint.Join.ROUND
-        markPath.rewind();markPath.moveTo(ox+5f*k,oy+12.5f*k);markPath.lineTo(ox+9.5f*k,oy+17f*k);markPath.lineTo(ox+19f*k,oy+7.5f*k);c.drawPath(markPath,markPaint);markPaint.style=Paint.Style.FILL}
+        markPath.rewind();markPath.moveTo(ox+5f*k,oy+12.5f*k);markPath.lineTo(ox+9.5f*k,oy+17f*k);markPath.lineTo(ox+19f*k,oy+7.5f*k)
+        if(tick>0f){markMeasure.setPath(markPath,false);markPart.rewind();markMeasure.getSegment(0f,maxOf(.01f,markMeasure.length*tick),markPart,true);c.drawPath(markPart,markPaint)}
+        markPaint.style=Paint.Style.FILL}
     private val markPath=Path()
     internal var artworkChanged:(()->Unit)?=null
     private var missing=false;private var fadeFrom=0L
