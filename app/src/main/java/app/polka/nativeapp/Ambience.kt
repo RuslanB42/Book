@@ -201,7 +201,7 @@ internal class AmbienceSheet(private val a:MainActivity){
     /** In the book reader's bottom panel (approved «Читалка А»): the panel's head says «Звуки» and holds «Выключить». */
     fun page():ReaderPanel.Page{
         sheet=a.column().apply{clipToPadding=false;clipChildren=false}
-        off=a.text("Выключить",Type.SECONDARY,a.muted).apply{setPadding(a.d(10),a.d(8),a.d(4),a.d(8));isClickable=true;a.press(this);setOnClickListener{Ambience.stop(a)}}
+        off=a.headAction("Выключить",a.muted){Ambience.stop(a)}
         fill()
         sheet.addOnAttachStateChangeListener(object:View.OnAttachStateChangeListener{override fun onViewAttachedToWindow(v:View){Ambience.listen(update);paint(false)}
             override fun onViewDetachedFromWindow(v:View){Ambience.unlisten(update)}})

@@ -80,8 +80,8 @@ internal class ReaderSettings(private val a:MainActivity,private val r:NativeRea
         val (paper,ink)=colors(a.prefs.str("rt","night"))
         box.addView(kit.turnCards(listOf(Triple("curl","curl","Листание"),Triple("slide","slide","Сдвиг"),Triple("cover","cover","Наложение"),Triple("none","none","Без анимации"),Triple("scroll","scroll","Прокрутка")),
             paper,ink,{if(!r.paged())"scroll" else a.prefs.str("turn","curl")}){key->
-            if(key=="scroll")r.crossfade{r.setReadingMode(false);refresh()}
-            else{a.prefs.put("turn",key);a.savePreferences();if(!r.paged())r.crossfade{r.setReadingMode(true);refresh()}}},kit.bleed)
+            if(key=="scroll")r.crossfadeText{r.setReadingMode(false);refresh()}
+            else{a.prefs.put("turn",key);a.savePreferences();if(!r.paged())r.crossfadeText{r.setReadingMode(true);refresh()}}},kit.bleed)
         box.addView(kit.caption("ИНТЕРВАЛЫ"))
         val sliders=mutableListOf(
             sliderRow("Межстрочный",1.2f,2.2f,.05f,r.lineHeight(),1.6f,{fmt(it,2)}){v->a.prefs.put("lhv",v.toDouble())},
@@ -90,10 +90,10 @@ internal class ReaderSettings(private val a:MainActivity,private val r:NativeRea
         if(Build.VERSION.SDK_INT>=29)sliders.add(sliderRow("Межсловный",0f,.6f,.02f,a.prefs.optDouble("ws",0.0).toFloat(),0f,{percent(it)}){v->a.prefs.put("ws",v.toDouble())})
         box.addView(kit.card(sliders),LinearLayout.LayoutParams(-1,-2))
         box.addView(kit.caption("ТЕКСТ"))
-        fun sw(title:String,key:String,default:Boolean)=LayoutToggle(a,title,a.prefs.optBoolean(key,default),plain=true){on->r.crossfade{a.prefs.put(key,on);a.savePreferences();typography()}}
+        fun sw(title:String,key:String,default:Boolean)=LayoutToggle(a,title,a.prefs.optBoolean(key,default),plain=true){on->r.crossfadeText{a.prefs.put(key,on);a.savePreferences();typography()}}
         box.addView(kit.card(listOf(sw("По ширине","justify",true),sw("Переносы","hyph",true),sw("Убирать пустые строки","trimEmpty",false))),LinearLayout.LayoutParams(-1,-2))
-        val reset=a.text("Сбросить",Type.SECONDARY,muted2).apply{setPadding(a.d(10),a.d(8),a.d(2),a.d(8));isClickable=true;a.press(this);setOnClickListener{reset(this)}}
-        return ReaderPanel.Page("Вёрстка",box,right=reset)
+        val resetButton=a.headAction("Сбросить",muted2){}.apply{setOnClickListener{reset(this)}}
+        return ReaderPanel.Page("Вёрстка",box,right=resetButton)
     }
 
     // ---- building blocks -----------------------------------------------------------------------
@@ -264,6 +264,9 @@ internal class ThinSlider(private val a:MainActivity,private val from:Float,priv
     private var press=0f;private var pressAnim:ValueAnimator?=null
     private val p=Paint(Paint.ANTI_ALIAS_FLAG).apply{strokeCap=Paint.Cap.ROUND}
     private val d=a.resources.displayMetrics.density
+    /** The knob is a drop of liquid, as on the reader's progress slider: it follows the value on a spring. */
+    private val knob=LiquidKnob(a,11*d);private var running=false
+    private val frame=object:Runnable{override fun run(){running=knob.step(at());invalidate();if(running)postOnAnimation(this)}}
     init{isClickable=true}
     private fun snap(v:Float)=if(step<=0f)v.coerceIn(from,to) else (from+((v-from)/step).roundToInt()*step).coerceIn(from,to)
     private fun frac(v:Float)=((v-from)/(to-from)).coerceIn(0f,1f)
@@ -281,18 +284,21 @@ internal class ThinSlider(private val a:MainActivity,private val from:Float,priv
         // a tick on each step; a smooth one ticks only at its two ends
         if(n!=value){val edge=step<=0f&&(n<=from||n>=to)&&value>from&&value<to;if(step>0f||edge)haptic(a,if(edge)Haptic.REJECT else Haptic.STEP);value=n}
         invalidate();change(value,done)}
-    override fun onDetachedFromWindow(){pressAnim?.cancel();super.onDetachedFromWindow()}
+    override fun onDetachedFromWindow(){pressAnim?.cancel();running=false;removeCallbacks(frame);super.onDetachedFromWindow()}
+    private fun at()=left+(right-left)*frac(value)
     override fun onDraw(c:Canvas){val h=height.toFloat();val w=width.toFloat();val cy=h/2
         if(pill){p.style=Paint.Style.FILL;p.color=Ui.fill(a.light);c.drawRoundRect(0f,0f,w,h,h/2,h/2,p)
             val muted=Ui.ink2(a.light)
             sun(c,16*d+8*d,cy,false,muted);sun(c,w-16*d-10*d,cy,true,a.fg)}
-        val x0=left;val x1=right;val fx=x0+(x1-x0)*frac(value)
+        val x0=left;val x1=right;val to=at()
+        if(knob.x.isNaN()||a.reducedMotion)knob.snap(to)else if(knob.away(to)&&!running){running=true;knob.wake();postOnAnimation(frame)}
+        val fx=knob.x
         p.style=Paint.Style.FILL;p.color=Ui.track(a.light);c.drawRoundRect(x0,cy-2*d,x1,cy+2*d,2*d,2*d,p)
         default?.let{dv->val dx=x0+(x1-x0)*frac(dv);p.color=Ui.alpha(Ui.ink(a.light),if(a.light)0x33 else 0x4d);c.drawRoundRect(dx-d,cy-5*d,dx+d,cy+5*d,d,d,p)}
         p.color=if(dim)(Ui.icon(a.light)) else SliderInk.fill(a);c.drawRoundRect(x0,cy-2*d,fx.coerceAtLeast(x0+4*d),cy+2*d,2*d,2*d,p)
-        val kr=(if(pill)10f else 11f)*d*(1f+.12f*press)
+        val kr=(if(pill)10f else 11f)*d*(1f+.12f*press);knob.r=kr
         FloatShade.draw(c,a,RectF(fx-kr,cy-kr,fx+kr,cy+kr),kr,a.light,lift=Lift.TOUCH)
-        p.color=Color.WHITE;c.drawCircle(fx,cy,kr,p)}
+        p.color=Color.WHITE;knob.draw(c,cy,p)}
     private fun sun(c:Canvas,cx:Float,cy:Float,big:Boolean,ink:Int){p.color=ink;p.style=Paint.Style.FILL;c.drawCircle(cx,cy,(if(big)3.6f else 2.9f)*d,p)
         p.style=Paint.Style.STROKE;p.strokeWidth=(if(big)1.6f else 1.4f)*d;val r0=(if(big)6.5f else 5.2f)*d;val r1=(if(big)9f else 6.9f)*d
         for(i in 0 until 8){val t=Math.PI*i/4;c.drawLine(cx+(cos(t)*r0).toFloat(),cy+(sin(t)*r0).toFloat(),cx+(cos(t)*r1).toFloat(),cy+(sin(t)*r1).toFloat(),p)};p.style=Paint.Style.FILL}
@@ -318,9 +324,10 @@ internal class LayoutToggle(private val a:MainActivity,private val title:String,
             anim=ValueAnimator.ofFloat(0f,1f).apply{duration=Motion.EMPHASIS;interpolator=android.view.animation.LinearInterpolator()
                 addUpdateListener{val x=it.animatedValue as Float;lead=l0+(to-l0)*reach.getInterpolation((x/.55f).coerceIn(0f,1f))
                     trail=t0+(to-t0)*follow.getInterpolation(((x-.22f)/.78f).coerceIn(0f,1f));invalidate()};start()}}
-        // let the knob start moving before the page is rebuilt
-        postDelayed({change(on)},60)}
-    override fun onDetachedFromWindow(){anim?.cancel();pressAnim?.cancel();super.onDetachedFromWindow()}
+        // the page is laid out anew only when the knob has settled: that work would stop the knob's own motion
+        removeCallbacks(commit);postDelayed(commit,if(reduced)0L else Motion.EMPHASIS+20L)}
+    private val commit=Runnable{change(on)}
+    override fun onDetachedFromWindow(){anim?.cancel();pressAnim?.cancel();removeCallbacks(commit);super.onDetachedFromWindow()}
     // a row grows with the system's font size (its least height is the row's, 52 dp)
     override fun onMeasure(w:Int,h:Int){val size=(if(plain)Type.BODY else Type.SECONDARY)*a.resources.displayMetrics.scaledDensity
         val need=maxOf(suggestedMinimumHeight,a.d(Size.PANEL_ROW),(size*1.3f).toInt()+a.d(24));setMeasuredDimension(getDefaultSize(suggestedMinimumWidth,w),if(MeasureSpec.getMode(h)==MeasureSpec.EXACTLY)MeasureSpec.getSize(h) else need)}

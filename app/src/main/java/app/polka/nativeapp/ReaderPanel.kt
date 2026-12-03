@@ -43,7 +43,7 @@ internal class ReaderPanel(private val a:MainActivity,private val surface:Linear
     /** The page is open to the whole reader (below the top bar) instead of its usual part of the screen. */
     var expanded=false;private set
     private val reduced get()=a.reducedMotion
-    init{stage.addView(main,FrameLayout.LayoutParams(-1,-2,Gravity.TOP));surface.clipChildren=false}
+    init{stage.addView(main,FrameLayout.LayoutParams(-1,-2,Gravity.TOP));surface.clipChildren=false;surface.clipToPadding=false}
 
     /** A page as built: its head, grabber and body; the body goes into a scroll when it is taller than the room. */
     private inner class Layer(val box:LinearLayout,val body:View,val page:Page,val chrome:Int){

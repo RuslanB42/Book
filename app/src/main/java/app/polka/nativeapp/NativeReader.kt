@@ -667,6 +667,8 @@ class NativeReader(private val a:MainActivity, override val book:JSONObject, pri
     }
     /** Change how the page looks under a soft crossfade from the old picture, so nothing jumps. */
     internal fun crossfade(change:()->Unit)=view.crossfadeColours(a,change)
+    /** The text is laid out anew (not its colours): only the page behind the panel melts from the old lines to the new, the panel stays still. */
+    internal fun crossfadeText(change:()->Unit){if(!a.reducedMotion)crossfadePage();change()}
     /** While a setting is being dragged the reader's bars fade away (only their opacity: the calm state is not touched). */
     internal fun fadeChrome(hide:Boolean){if(calm)return;val reduced=a.reducedMotion;(if(panel.depth>0)listOf(topBar) else listOf(topBar,bottom)).forEach{v->v.animate().cancel();v.translationY=0f;if(reduced)v.alpha=if(hide)0f else 1f else v.animate().alpha(if(hide)0f else 1f).setDuration(if(hide)Motion.FAST else Motion.STANDARD).setInterpolator(MotionSpec.enter).start()}}
     /** A tap on the page: with a page open in the panel it goes back to the reader's own rows, else the bars come and go. */
