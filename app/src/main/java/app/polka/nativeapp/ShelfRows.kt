@@ -168,12 +168,11 @@ internal class ShelfRow(private val a:MainActivity,var key:String,private var ti
             for(i in 0..1)for(j in -1..1)c.drawCircle(width/2f+(i-.5f)*gx,height/2f+j*gy,r,p)}
     }
 
-    /** Where this card is (in the window's main view) and a picture of it without its covers, for the shelf to
-     *  open out of it. */
+    /** Where this card is (in the window's main view) and a picture of it, for the shelf to open out of it. */
     internal fun trip():ShelfMorph.Trip{val o=IntArray(2);a.root.getLocationOnScreen(o)
         fun local(r:RectF)=RectF(r).apply{offset(-o[0].toFloat(),-o[1].toFloat())}
-        val snap=if(width<=0||height<=0)null else try{fan.alpha=0f;Bitmap.createBitmap(width,height,Bitmap.Config.ARGB_8888).also{draw(Canvas(it))}}catch(e:Throwable){null}finally{fan.alpha=1f}
-        return ShelfMorph.Trip(key,local(ShelfMorph.box(this)),snap,fan.books.indices.mapNotNull{i->fan.spot(i)?.let{(r,t)->ShelfMorph.Spot(fan.books[i],local(r),t)}})}
+        val snap=if(width<=0||height<=0)null else try{Bitmap.createBitmap(width,height,Bitmap.Config.ARGB_8888).also{draw(Canvas(it))}}catch(e:Throwable){null}
+        return ShelfMorph.Trip(key,local(ShelfMorph.box(this)),snap)}
     override fun onDetachedFromWindow(){a.touchWatchers.remove(outside);removeCallbacks(pressed);super.onDetachedFromWindow()}
 }
 
@@ -196,9 +195,6 @@ internal class ShelfFan(private val a:MainActivity,val books:List<JSONObject>,pr
         val step=cw*.62f;val total=step*(n-1)+cw;val x0=(width-total)/2f
         covers.forEachIndexed{i,c->val mid=kotlin.math.abs(i-(n-1)/2f);val dy=a.d(if(small)7 else 10)+mid*mid*a.d(if(small)4 else 5)
             val x=(x0+i*step).toInt();val y=dy.toInt();c.layout(x,y,x+cw,y+ch)}}
-    /** Where cover [i] is on the screen (its unturned box) and how it is turned. */
-    fun spot(i:Int):Pair<RectF,Float>?{val c=covers.getOrNull(i)?:return null;if(!c.isAttachedToWindow||c.width==0)return null
-        val at=IntArray(2);getLocationOnScreen(at);return RectF((at[0]+c.left).toFloat(),(at[1]+c.top).toFloat(),(at[0]+c.right).toFloat(),(at[1]+c.bottom).toFloat()) to c.rotation}
     /** An empty shelf's place for a book. */
     private inner class Place:View(a){
         private val p=Paint(Paint.ANTI_ALIAS_FLAG).apply{style=Paint.Style.STROKE;strokeWidth=a.d(1)*1.5f;color=Ui.outline(a.light)
@@ -212,17 +208,13 @@ internal class ShelfFan(private val a:MainActivity,val books:List<JSONObject>,pr
 /**
  * A shelf opening out of its card, the same container transform as the tier list and the year in books: the card's
  * rounded bounds grow to the whole screen, the card's picture fades out as the shelf's page (scaled with the bounds)
- * fades in, and the fanned covers fly out of the fan, straighten and land in the shelf's first places — following
- * the page as it grows, so they arrive exactly where it puts them. Back runs it backwards into the card; a swipe back
+ * fades in. The fanned covers go with the card's picture (they do not fly). Back runs it backwards into the card; a swipe back
  * holds the page under the finger (it shrinks a little, follows it, its corners round) and, let go, folds it into the
- * card from there. Copies of the covers fly on a layer over everything, stacked as in the fan (the middle ones on top)
- * from the first frame to the last; the real ones show where they land.
+ * card from there.
  */
 internal class ShelfMorph(private val a:MainActivity,val trip:Trip,private val toList:()->Unit):SwipeClosable{
-    class Spot(val book:JSONObject,val r:RectF,val turn:Float)
-    /** Where the shelf was opened from, in the window's main view: its card, a picture of it without the covers, its fan. */
-    class Trip(val key:String,val card:RectF,val snap:Bitmap?,val spots:List<Spot>)
-    private class Leg(val spot:Spot,val to:RectF?,val real:View?,val copy:View)
+    /** Where the shelf was opened from, in the window's main view: its card and a picture of it. */
+    class Trip(val key:String,val card:RectF,val snap:Bitmap?)
     companion object{
         /** A shelf is opening or closing: no second tap, back or swipe meanwhile. */
         var busy=false;private set
@@ -236,8 +228,7 @@ internal class ShelfMorph(private val a:MainActivity,val trip:Trip,private val t
     private var page:View?=null
     private val bounds=RectF();private val home=RectF();private var radius=0f
     private var under:ImageView?=null
-    private var snapView:ImageView?=null;private var lay:FrameLayout?=null
-    private var legs=emptyList<Leg>()
+    private var snapView:ImageView?=null
     private var anim:android.animation.ValueAnimator?=null
     private var holding=false
     /** The card's empty place on the list's picture (its name and covers are on the way), and the page's ground
@@ -253,7 +244,7 @@ internal class ShelfMorph(private val a:MainActivity,val trip:Trip,private val t
         if(bounds.isEmpty){o.setRect(0,0,v.width,v.height);return}
         val s=bounds.width()/W;o.setRoundRect(0,0,v.width,Math.round(bounds.height()/s),radius/s)}}
 
-    /** The list's picture under the page; [empty]: its card without its name and covers (they are on the way). */
+    /** The list's picture under the page; [empty]: its card without its name and covers (the card's own picture shows them). */
     private fun underlay(empty:Boolean){val b=a.backdrop?:return
         if(under==null){under=ImageView(a).apply{setImageBitmap(b);scaleType=ImageView.ScaleType.MATRIX;importantForAccessibility=View.IMPORTANT_FOR_ACCESSIBILITY_NO}
             .also{a.root.addView(it,0,FrameLayout.LayoutParams(b.width,b.height))}
@@ -265,36 +256,12 @@ internal class ShelfMorph(private val a:MainActivity,val trip:Trip,private val t
         if(ground.parent==null)a.root.addView(ground,a.root.indexOfChild(p),FrameLayout.LayoutParams(-1,-1))
         p.outlineProvider=outline;p.clipToOutline=true;p.background=null;p.pivotX=0f;p.pivotY=0f;p.setLayerType(View.LAYER_TYPE_HARDWARE,null)
         if(snapView==null)trip.snap?.let{s->snapView=ImageView(a).apply{setImageBitmap(s);scaleType=ImageView.ScaleType.FIT_XY;pivotX=0f;pivotY=0f;importantForAccessibility=View.IMPORTANT_FOR_ACCESSIBILITY_NO}
-            .also{a.root.addView(it,a.root.indexOfChild(p)+1,FrameLayout.LayoutParams(s.width,s.height))}}
-        if(lay==null)lay=FrameLayout(a).apply{clipChildren=false;isClickable=true;importantForAccessibility=View.IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS;translationZ=a.d(40).toFloat()}
-            .also{a.root.addView(it,FrameLayout.LayoutParams(-1,-1))}}
+            .also{a.root.addView(it,a.root.indexOfChild(p)+1,FrameLayout.LayoutParams(s.width,s.height))}}}
     /** Everything back as it was: the page whole and still, the helpers gone. */
     private fun detach(){val p=page
         if(p!=null){p.scaleX=1f;p.scaleY=1f;p.translationX=0f;p.translationY=0f;p.alpha=1f;p.clipToOutline=false;p.outlineProvider=ViewOutlineProvider.BACKGROUND;p.setLayerType(View.LAYER_TYPE_NONE,null)}
-        legs.forEach{it.real?.alpha=1f};legs=emptyList()
-        listOfNotNull(under,hole,ground,snapView,lay).forEach{a.root.removeView(it)};under=null;snapView=null;lay=null
+        listOfNotNull(under,hole,ground,snapView).forEach{a.root.removeView(it)};under=null;snapView=null
         bounds.setEmpty();page=null}
-
-    /** The covers' flights: from the fan to the page's cells ([cells]: by book, in the page's own, unscaled
-     *  coordinates); in the fan's order, the outer ones first so the middle ones lie on top. */
-    private fun legs(cells:Map<String,Pair<View,RectF>>):List<Leg>{val l=lay?:return emptyList();val n=trip.spots.size
-        return trip.spots.indices.sortedByDescending{kotlin.math.abs(it-(n-1)/2f)}.map{i->val s=trip.spots[i];val c=cells[s.book.str("id")]
-            val size=c?.second?:s.r
-            // landing in a cell, it brings the cell's check (it shows on the way, as the cover straightens)
-            val copy=CoverView(a,s.book,a.cover(s.book)).apply{pivotX=size.width()/2f;pivotY=size.height()/2f;readMark=c!=null&&(c.first as? CoverView)?.readMark==true;markAlpha=0f}
-            l.addView(copy,FrameLayout.LayoutParams(size.width().toInt(),size.height().toInt()))
-            c?.first?.alpha=0f;Leg(s,c?.second,c?.first,copy)}}
-    /** The covers of the page's cells, where they are on the page itself (as if it were not scaled), those on screen
-     *  ([whole]: only those wholly on it). */
-    private fun cells(whole:Boolean=false):Map<String,Pair<View,RectF>>{val p=page?:return emptyMap();val out=HashMap<String,Pair<View,RectF>>()
-        val o=IntArray(2);a.root.getLocationOnScreen(o);val s=if(bounds.isEmpty)1f else bounds.width()/W;val l=if(bounds.isEmpty)0f else bounds.left;val t=if(bounds.isEmpty)0f else bounds.top
-        val ids=trip.spots.map{it.book.str("id")}.toSet()
-        fun walk(v:View){val tag=v.tag;if(tag is String&&tag.startsWith("grid:")&&v is ViewGroup){val id=tag.removePrefix("grid:");val cover=v.getChildAt(0)
-                if(id in ids&&cover!=null){val b=box(cover);b.offset(-o[0].toFloat(),-o[1].toFloat())
-                    if(if(whole)b.top>=0&&b.bottom<=H else b.bottom>0&&b.top<H)out[id]=cover to RectF((b.left-l)/s,(b.top-t)/s,(b.right-l)/s,(b.bottom-t)/s)}
-                return}
-            if(v is ViewGroup)for(i in 0 until v.childCount)walk(v.getChildAt(i))}
-        walk(p);return out}
 
     /** One step: [k] 0 is the card, 1 the page at [home]; [round] is how round its corners are there. */
     private fun pose(k:Float,round:Float=0f){val p=page?:return;val c=trip.card
@@ -304,17 +271,7 @@ internal class ShelfMorph(private val a:MainActivity,val trip:Trip,private val t
         fill=androidx.core.graphics.ColorUtils.blendARGB(cardColor,a.bg,k);ground.invalidate()
         p.alpha=((k-.12f)/.42f).coerceIn(0f,1f)
         val face=(1f-k/.32f).coerceIn(0f,1f)
-        snapView?.let{v->val ss=bounds.width()/v.layoutParams.width;v.scaleX=ss;v.scaleY=ss;v.translationX=bounds.left;v.translationY=bounds.top;v.alpha=face}
-        legs.forEach{l->val v=l.copy;val w=v.layoutParams.width.toFloat();val h=v.layoutParams.height.toFloat();val from=l.spot.r;val to=l.to
-            // with no cell to land in (the page scrolled away from its first books) the cover stays in the fan and goes
-            // with the card's picture: grown and moved with the bounds, fading as it does
-            val r=if(to==null){val g=bounds.width()/c.width();RectF(bounds.left+(from.left-c.left)*g,bounds.top+(from.top-c.top)*g,bounds.left+(from.right-c.left)*g,bounds.top+(from.bottom-c.top)*g)}
-                else {val tx=to.left*s+bounds.left;val ty=to.top*s+bounds.top
-                RectF(from.left+(tx-from.left)*k,from.top+(ty-from.top)*k,from.right+(tx+to.width()*s-from.right)*k,from.bottom+(ty+to.height()*s-from.bottom)*k)}
-            v.alpha=if(to==null)face else 1f
-            (v as? CoverView)?.markAlpha=if(to==null)0f else ((k-.4f)/.5f).coerceIn(0f,1f)
-            v.scaleX=r.width()/w;v.scaleY=r.height()/h;v.translationX=r.centerX()-w/2f;v.translationY=r.centerY()-h/2f
-            v.rotation=if(to==null)l.spot.turn else l.spot.turn*(1-k)}}
+        snapView?.let{v->val ss=bounds.width()/v.layoutParams.width;v.scaleX=ss;v.scaleY=ss;v.translationX=bounds.left;v.translationY=bounds.top;v.alpha=face}}
     private fun run(from:Float,to:Float,ms:Long,curve:android.animation.TimeInterpolator,step:(Float)->Unit,end:()->Unit){anim?.removeAllListeners();anim?.cancel()
         anim=android.animation.ValueAnimator.ofFloat(from,to).apply{duration=ms;interpolator=curve;addUpdateListener{step(it.animatedValue as Float)}
             addListener(object:android.animation.AnimatorListenerAdapter(){override fun onAnimationEnd(x:android.animation.Animator){anim=null;end()}});start()}}
@@ -323,18 +280,14 @@ internal class ShelfMorph(private val a:MainActivity,val trip:Trip,private val t
     /** Out of the card. The page is already built; the first frame drawn already has everything in its place. */
     fun open(){busy=true;attach(true)
         a.root.viewTreeObserver.addOnPreDrawListener(object:ViewTreeObserver.OnPreDrawListener{override fun onPreDraw():Boolean{a.root.viewTreeObserver.removeOnPreDrawListener(this)
-            full();legs=legs(cells());pose(0f)
+            full();pose(0f)
             later{run(0f,1f,OPEN,MotionSpec.enter,{pose(it)}){detach();busy=false}};return false}})}
     /** The motion starts once the frames that build the page and its layer are drawn, so none of its steps is lost
      *  to them (they hold the first pose, which looks exactly like what was there). */
     private fun later(f:()->Unit){val ch=android.view.Choreographer.getInstance();ch.postFrameCallback{ch.postFrameCallback{if(page!=null)f()}}}
     /** Back into the card (the back button or the system back). */
-    fun close(){busy=true;attach(true);full();legs=legs(landing());pose(1f)
+    fun close(){busy=true;attach(true);full();pose(1f)
         later{run(1f,0f,CLOSE,close,{pose(it)}){busy=false;toList()}}}
-    /** Where the covers fly back from: their cells, when the page shows all of them whole (as it opened); scrolled
-     *  away, none (the fan comes back with the card's picture, not some from the cells and some out of nowhere). */
-    private fun landing():Map<String,Pair<View,RectF>>{val c=cells(true);return if(trip.spots.all{it.book.str("id") in c})c else emptyMap()}
-
     // ── the swipe back ──
     override val swipeView:View get()=a.scroll
     override fun swipeReady()=!busy&&anim==null&&a.backdrop!=null&&!a.shelvesEditing
@@ -342,7 +295,7 @@ internal class ShelfMorph(private val a:MainActivity,val trip:Trip,private val t
         val q=(dx/W).coerceIn(0f,1f);val s=1f-.14f*q;val w=W*s;val h=H*s;val left=(W-w)/2f+dx*.5f;val top=(H-h)/2f
         home.set(left,top,left+w,top+h);pose(1f,a.d(26)*(q*5f).coerceAtMost(1f))}
     override fun swipeEnd(go:Boolean){if(!holding)return;holding=false
-        if(go){busy=true;underlay(true);val r=radius;legs=legs(landing());pose(1f,r)
+        if(go){busy=true;underlay(true);val r=radius;pose(1f,r)
             later{run(1f,0f,CLOSE,close,{pose(it,r)}){busy=false;toList()}};return}
         val h0=RectF(home);val r0=radius
         run(0f,1f,MotionSpec.SETTLE,MotionSpec.move,{t->home.set(h0.left*(1-t),h0.top*(1-t),h0.right+(W-h0.right)*t,h0.bottom+(H-h0.bottom)*t);pose(1f,r0*(1-t))}){detach()}}
