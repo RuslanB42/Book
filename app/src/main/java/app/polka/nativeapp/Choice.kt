@@ -36,8 +36,12 @@ internal abstract class ChoiceMark(protected val a:MainActivity,on:Boolean):View
         pressAnim?.cancel();pressAnim=ValueAnimator.ofFloat(press,target).apply{duration=if(p)Motion.FAST else Motion.STANDARD;interpolator=MotionSpec.enter
             addUpdateListener{press=it.animatedValue as Float;invalidate()};start()}}
     private var pressTarget=-1f
-    /** Under the finger a mark grows past its box (the ring stretches); its row must not cut it at the box's edge. */
-    override fun onAttachedToWindow(){super.onAttachedToWindow();(parent as? android.view.ViewGroup)?.clipChildren=false}
+    /** Under the finger and as it settles a mark grows past its box (the ring stretches, the box swells); the view is made
+     *  this much larger on every side, so what it draws is never cut at its edge (the mark itself keeps the size asked for). */
+    private val room get()=a.d(2)
+    override fun onMeasure(ws:Int,hs:Int){super.onMeasure(ws,hs);setMeasuredDimension(measuredWidth+2*room,measuredHeight+2*room)}
+    final override fun onDraw(c:Canvas){c.save();c.translate(room.toFloat(),room.toFloat());drawMark(c,(width-2*room).toFloat(),(height-2*room).toFloat());c.restore()}
+    protected abstract fun drawMark(c:Canvas,w:Float,h:Float)
     override fun onDetachedFromWindow(){anim?.cancel();pressAnim?.cancel();super.onDetachedFromWindow()}
     protected fun ease(t:Float):Float{val x=t.coerceIn(0f,1f);return 1f-(1f-x)*(1f-x)*(1f-x)}
     /** 0 → 1 → 0 with its top at [at]: the little swell as a mark settles. */
@@ -52,7 +56,7 @@ internal class TickBox(a:MainActivity,on:Boolean):ChoiceMark(a,on){
     override val inMs=340L;override val outMs=280L
     private val p=Paint(Paint.ANTI_ALIAS_FLAG);private val path=Path();private val check=Path();private val part=Path();private val measure=PathMeasure()
     private fun box(l:Float,t:Float,r:Float,b:Float,rad:Float){path.rewind();path.addRoundRect(l,t,r,b,rad,rad,Path.Direction.CW)}
-    override fun onDraw(c:Canvas){val w=width.toFloat();val h=height.toFloat();val k=a.d(1)*1.75f
+    override fun drawMark(c:Canvas,w:Float,h:Float){val k=a.d(1)*1.75f
         val fill=if(leaving)ease((v-.35f)/.65f) else ease(v/.5f)
         val tick=if(leaving)ease(v/.45f) else ease((v-.42f)/.58f)
         val swell=if(leaving)0f else .07f*bump(v)
@@ -75,7 +79,7 @@ internal class TickBox(a:MainActivity,on:Boolean):ChoiceMark(a,on){
 internal class RadioMark(a:MainActivity,on:Boolean):ChoiceMark(a,on){
     override val inMs=360L;override val outMs=320L
     private val p=Paint(Paint.ANTI_ALIAS_FLAG)
-    override fun onDraw(c:Canvas){val w=width.toFloat();val h=height.toFloat();val k=a.d(1)*1.75f;val r=min(w,h)/2f-k/2f;val outer=r+k/2f;val hole=outer*.42f
+    override fun drawMark(c:Canvas,w:Float,h:Float){val k=a.d(1)*1.75f;val r=min(w,h)/2f-k/2f;val outer=r+k/2f;val hole=outer*.42f
         c.save();c.scale(1f+.16f*press,1f-.06f*press,w/2f,h/2f)
         // how much of the mark is ink (0: only the empty ring) and how big its hole is (0: a whole dot)
         val ink:Float;val open:Float
