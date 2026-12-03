@@ -79,7 +79,8 @@ object ArchiveIO {
         manifest.getJSONArray("parts").objects().forEach { part -> val size=part.getLong("size"); require(size>=0 && size<=file.length()-off) { "Архив обрезан" }; val hashes=part.getJSONArray("hashes").strings(); require(hashFile(input,off,size)==hashes) { "Контрольная сумма не совпала. Данные не изменены." }; parts.add(Part(part.getString("type"),size,off,hashes)); off+=size }
         require(off==file.length()) { "Неверная длина архива" }; manifest to parts
     }
-    fun checkpoint(library:Library,folder:File,label:String="latest") {
+    private val checkpointLock=Any()
+    fun checkpoint(library:Library,folder:File,label:String="latest"):Unit = synchronized(checkpointLock) {
         folder.mkdirs(); val temp=File(folder,"$label.tmp"); val target=File(folder,"$label.polka")
         try { write(library,temp); if(label=="latest" && target.exists()) { val prev=File(folder,"previous.tmp"); Files.copy(target.toPath(),prev.toPath(),StandardCopyOption.REPLACE_EXISTING); Files.move(prev.toPath(),File(folder,"previous.polka").toPath(),StandardCopyOption.REPLACE_EXISTING,StandardCopyOption.ATOMIC_MOVE) }; Files.move(temp.toPath(),target.toPath(),StandardCopyOption.REPLACE_EXISTING,StandardCopyOption.ATOMIC_MOVE) } finally { temp.delete() }
     }

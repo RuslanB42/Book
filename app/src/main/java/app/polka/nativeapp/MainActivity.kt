@@ -264,7 +264,7 @@ class MainActivity : Activity() {
         setContentView(root)
         root.requestApplyInsets()
         root.addView(bootLogo(),FrameLayout.LayoutParams(-1,-1))
-        work({ library.initialize(); File(filesDir,"recs.json").delete(); loadData() }) { initialized=true; bootFinished=true; savedInstanceState?.getString("calendarImage")?.let{pendingCalendarImage=File(File(cacheDir,"calendar-share"),it)}; savedInstanceState?.getString("exportId")?.let { id -> books.firstOrNull { it.str("id")==id }?.let { pendingExport=it to (savedInstanceState.getString("exportFormat") ?: "fb2") } }; tab=savedInstanceState?.getString("tab") ?: "home"; shelf=savedInstanceState?.getString("shelf"); auto=savedInstanceState?.getString("auto"); query=savedInstanceState?.getString("query").orEmpty();searchOpen=savedInstanceState?.getBoolean("searchOpen",query.isNotEmpty()) ?: false; val bootView=root.findViewWithTag<View>("polka-boot-logo"); render(); revealFromBoot(bootView); savedInstanceState?.getString("readerId")?.let { id -> books.firstOrNull { it.str("id")==id }?.let { openBook(it) } }; pendingActivityResult?.let { pendingActivityResult=null; onActivityResult(it.first,it.second,it.third) }; root.postDelayed({ PhoneBooks.checkNew(this) },2500) }
+        work({ bootLoad() }) { initialized=true; bootFinished=true; savedInstanceState?.getString("calendarImage")?.let{pendingCalendarImage=File(File(cacheDir,"calendar-share"),it)}; savedInstanceState?.getString("exportId")?.let { id -> books.firstOrNull { it.str("id")==id }?.let { pendingExport=it to (savedInstanceState.getString("exportFormat") ?: "fb2") } }; tab=savedInstanceState?.getString("tab") ?: "home"; shelf=savedInstanceState?.getString("shelf"); auto=savedInstanceState?.getString("auto"); query=savedInstanceState?.getString("query").orEmpty();searchOpen=savedInstanceState?.getBoolean("searchOpen",query.isNotEmpty()) ?: false; val bootView=root.findViewWithTag<View>("polka-boot-logo"); render(); revealFromBoot(bootView); savedInstanceState?.getString("readerId")?.let { id -> books.firstOrNull { it.str("id")==id }?.let { openBook(it) } }; pendingActivityResult?.let { pendingActivityResult=null; onActivityResult(it.first,it.second,it.third) }; root.postDelayed({ PhoneBooks.checkNew(this) },2500) }
         if(savedInstanceState==null)openIncoming(intent)
     }
     override fun onNewIntent(intent:Intent) { super.onNewIntent(intent); setIntent(intent); openIncoming(intent) }
@@ -276,6 +276,16 @@ class MainActivity : Activity() {
         incoming.action=null
         if(reader!=null)closeReader()
         onActivityResult(10,RESULT_OK,Intent().setData(uri))
+    }
+    /** A failed first read is tried again before the user is told anything: most failures are momentary (the database still
+     *  busy with the previous run, the system short of memory) and pass on their own. */
+    private fun bootLoad() {
+        var last:Exception?=null
+        for(attempt in 0 until 3) {
+            try { library.initialize(); File(filesDir,"recs.json").delete(); loadData(); return }
+            catch(e:Exception) { last=e; if(attempt<2) Thread.sleep(500L*(attempt+1)) }
+        }
+        throw last!!
     }
     fun loadData() {
         prefs=library.prefs(); if(!prefs.has("size")) prefs.put("size",prefs.optInt("fontSize",19)); if(!prefs.has("ui")) prefs.put("ui",prefs.str("theme","dark")); prefs.optString("comicTurn").takeIf { it.isNotEmpty() }?.let { t -> if(!prefs.has("turn")) prefs.put("turn",t); prefs.remove("comicTurn") }; books=library.allBooks().filterNot { it.str("id") in pendingDeletes || it.optBoolean("noFile") }.onEach { if(QuoteNotes.fold(it)) library.save(it) }.also { AuthorPhotos.prefetch(this,it) }; sort=prefs.str("sort","manual")
@@ -361,7 +371,7 @@ class MainActivity : Activity() {
     private var destroying=false
     fun flushDeferredRender(){if(!destroying&&!bookClosing&&!loadingReader&&renderDeferred&&reader==null&&bookDetailSheet==null&&shelfReorder==null&&!isFinishing&&!isDestroyed){renderDeferred=false;render(true,false)}}
     fun render(preservePosition:Boolean=false,animateEntry:Boolean=true,preparingBookReturn:Boolean=false) {
-        if(reader!=null||destroying)return
+        if(reader!=null||destroying||!initialized)return
         if(bookClosing&&!preparingBookReturn){renderDeferred=true;return}
         if(loadingReader){renderDeferred=true;return}
         // Going one level in (a shelf, a status shelf, a book's quotes): keep a picture of the list being left, so a
@@ -743,7 +753,7 @@ class MainActivity : Activity() {
         if(searchOpen||reader!=null)return
         root.isFocusable=true;root.isFocusableInTouchMode=true;root.requestFocus();f.clearFocus();if(currentFocus is android.widget.EditText)root.requestFocus()}
     override fun onWindowFocusChanged(hasFocus:Boolean){if(hasFocus)keepKeyboardDown();super.onWindowFocusChanged(hasFocus);if(hasFocus&&::root.isInitialized){ReaderWindow.configure(window,reader!=null,bg);root.requestApplyInsets()}}
-    override fun onDestroy() { destroying=true; Notice.current?.takeIf { it.a===this }?.dismissNow();root.childrenOpening()?.finish();bookCalendar?.dismiss();shelfReorder?.cancel();reader?.dispose();bookDetailSheet?.finish();checkpointTask?.cancel(false); io.execute { if(initialized) try { ArchiveIO.checkpoint(library,File(filesDir,"checkpoints")) } catch(_:Exception) {}; library.db.close() }; io.shutdown();cpu.shutdownNow(); super.onDestroy() }
+    override fun onDestroy() { destroying=true; Notice.current?.takeIf { it.a===this }?.dismissNow();root.childrenOpening()?.finish();bookCalendar?.dismiss();shelfReorder?.cancel();reader?.dispose();bookDetailSheet?.finish();checkpointTask?.cancel(false); io.execute { if(initialized) try { ArchiveIO.checkpoint(library,File(filesDir,"checkpoints")) } catch(_:Exception) {} }; io.shutdown();cpu.shutdownNow(); super.onDestroy() }
     companion object {
         fun authors(book:JSONObject)=book.optJSONArray("authors")?.strings()?.joinToString(", ").orEmpty()
         fun autoTitle(key:String)=when(key) { "reading"->"Читаю"; "done"->"Прочитано"; "paused"->"Отложено"; else->"Хочу прочитать" }

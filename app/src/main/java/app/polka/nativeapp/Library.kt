@@ -62,14 +62,19 @@ data class MetaRow(val id: String, val json: String)
 abstract class LibraryDb : RoomDatabase() {
     abstract fun dao(): LibraryDao
     companion object {
-        fun open(context: Context): LibraryDb = Room.databaseBuilder(context, LibraryDb::class.java, "polka.sqlite")
-            .setJournalMode(JournalMode.WRITE_AHEAD_LOGGING)
-            .addCallback(object : Callback() {
-                override fun onOpen(db: SupportSQLiteDatabase) {
-                    super.onOpen(db)
-                    db.execSQL("PRAGMA synchronous=FULL")
-                }
-            }).build()
+        @Volatile private var shared: LibraryDb? = null
+        /** One database for the whole process: a quickly restarted screen used to open a second connection while the
+         *  first was still saving its copy and closing, and the two collided («database is locked» looked like a lost library). */
+        fun open(context: Context): LibraryDb = shared ?: synchronized(this) {
+            shared ?: Room.databaseBuilder(context.applicationContext, LibraryDb::class.java, "polka.sqlite")
+                .setJournalMode(JournalMode.WRITE_AHEAD_LOGGING)
+                .addCallback(object : Callback() {
+                    override fun onOpen(db: SupportSQLiteDatabase) {
+                        super.onOpen(db)
+                        db.execSQL("PRAGMA synchronous=FULL")
+                    }
+                }).build().also { shared = it }
+        }
     }
 }
 data class Snapshot(val books: List<BookRow>, val content: List<ContentRow>, val meta: List<MetaRow>, val assets: List<AssetRow>)
@@ -125,11 +130,11 @@ class Library(val db: LibraryDb) {
         // Never silently reset or destructively migrate a failed database.
         val result = db.openHelper.writableDatabase.query("PRAGMA quick_check")
         result.use { check(it.moveToFirst() && it.getString(0) == "ok") { "Проверка базы не пройдена. Данные не изменены." } }
-        check(dao.books().isEmpty() || (dao.meta("prefs") != null && dao.meta("stats") != null)) { "База неполная. Автоматическая перезапись остановлена." }
         if (dao.meta("prefs") == null) savePrefs(prefs())
         if (dao.meta("stats") == null) dao.putMeta(MetaRow("stats", "{\"id\":\"stats\",\"data\":{\"days\":{},\"books\":{}}}"))
         val marker = dao.meta("library-state")
-        if (marker != null) check(JSONObject(marker.json).getInt("count") == dao.books().size) { "Количество книг не совпало. Данные не изменены." }
+        // more books than the marker says is harmless (the marker only lags behind); fewer means books really went missing
+        if (marker != null) check(JSONObject(marker.json).getInt("count") <= dao.books().size) { "Книг стало меньше, чем было. Данные не изменены." }
         updateMarker()
     }
     companion object {
