@@ -28,9 +28,18 @@ internal fun MainActivity.floatCard(v:View,radiusDp:Int=24,color:Int=Ui.card(lig
 /** The shade a card casts reaches past the card, so everything between the card and its scroller must let it out: a
  *  parent that clips to its padding or to its bounds cut the shade off in a rectangle the width of the card. The scroller
  *  itself keeps clipping to its own bounds (only its padding is let go), or the content would run over the head above it. */
+private val heldScrollers=java.util.WeakHashMap<View,Boolean>()
+/** A scroller's own child is clipped to itself unless the scroller lets it out (then the child's shade may reach the sides
+ *  of the child, into the scroller's padding). What the scroller shows is still cut to its own frame, so nothing runs over
+ *  the head above it. */
+private fun holdScroller(s:ViewGroup){
+    s.clipToPadding=false;s.clipChildren=false
+    if(heldScrollers.put(s,true)==null)s.addOnLayoutChangeListener{x,l,t,r,b,_,_,_,_->x.clipBounds=android.graphics.Rect(0,0,r-l,b-t)}
+    s.clipBounds=android.graphics.Rect(0,0,s.width,s.height)
+}
 internal fun letShadeOut(v:View){
     fun go(){val chain=mutableListOf<ViewGroup>();var p=v.parent
-        while(p is ViewGroup){if(p is android.widget.ScrollView||p is androidx.core.widget.NestedScrollView){p.clipToPadding=false;chain.forEach{it.clipChildren=false;it.clipToPadding=false};return};chain.add(p);p=p.parent}
+        while(p is ViewGroup){if(p is android.widget.ScrollView||p is androidx.core.widget.NestedScrollView){holdScroller(p);chain.forEach{it.clipChildren=false;it.clipToPadding=false};return};chain.add(p);p=p.parent}
         (v.parent as? ViewGroup)?.let{it.clipChildren=false;it.clipToPadding=false}}
     if(v.isAttachedToWindow)go() else v.addOnAttachStateChangeListener(object:View.OnAttachStateChangeListener{
         override fun onViewAttachedToWindow(x:View){v.removeOnAttachStateChangeListener(this);go()}
