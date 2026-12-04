@@ -84,7 +84,7 @@ class BookDetailSheet(private val a:MainActivity,private val book:JSONObject,pri
    spentRow.addView(t,LinearLayout.LayoutParams(0,-2,1f).apply{if(spentRow.childCount>0)leftMargin=a.d(8)})}
   val go=a.button("Читать",true){a.returnDetailId=book.str("id");a.openBook(book,heroCover)};reading.addView(go,LinearLayout.LayoutParams(-1,a.d(48)).apply{topMargin=a.d(16)})
   var chapterTitle=""
-  updates.add{val p=pct();status.text=when{p>=1->"Книга прочитана";Library.status(book)=="reading"->"Сейчас читаете";Library.status(book)=="paused"->"Чтение отложено";else->"Начните новую историю"};percent.text=if(p<=0)"" else "${(p*100).toInt()}%";chapter.text=chapterTitle;chapter.visibility=if(chapterTitle.isBlank()||p>=1)View.GONE else View.VISIBLE;track.visibility=if(p>=1)View.GONE else View.VISIBLE;bar.scaleX=if(p<.01f)0f else p;go.text=when{p>=1->"Читать снова";Library.status(book)=="reading"->"Продолжить чтение";else->"Читать"}
+  updates.add{val p=if(Library.status(book)=="want")0f else pct();status.text=when{p>=1->"Книга прочитана";Library.status(book)=="reading"->"Сейчас читаете";Library.status(book)=="paused"->"Чтение отложено";else->"Начните новую историю"};percent.text=if(p<=0)"" else "${(p*100).toInt()}%";chapter.text=chapterTitle;chapter.visibility=if(chapterTitle.isBlank()||p>=1)View.GONE else View.VISIBLE;track.visibility=if(p>=1)View.GONE else View.VISIBLE;bar.scaleX=if(p<.01f)0f else p;go.text=when{p>=1->"Читать снова";Library.status(book)=="reading"->"Продолжить чтение";else->"Читать"}
    val chars=book.optInt("chars",book.optInt("recPages")*1800);volume.text=if(chars>0)"${maxOf(1,kotlin.math.round(chars/1800.0).toInt())} стр." else "Объём уточняется";time.text=""
    spentRow.removeAllViews();val j=journey;val done=p>=1
    if(j!=null){if(j.ms>=60_000L)fact(duration(j.ms),"за чтением")
@@ -174,20 +174,23 @@ class BookDetailSheet(private val a:MainActivity,private val book:JSONObject,pri
   updates.add{val rows=mutableListOf<Pair<String,String>>();if(book.str("series").isNotBlank())rows.add("Серия" to (book.str("series")+if(book.optDouble("seriesNo",0.0)>0)", книга ${book.str("seriesNo")}" else ""));book.optJSONArray("genres")?.strings()?.takeIf{it.isNotEmpty()}?.let{rows.add("Жанры" to it.joinToString(", "))};if(book.optInt("year")!=0)rows.add("Год" to book.optInt("year").toString());if(book.str("lang").isNotBlank())rows.add("Язык" to when(book.str("lang")){"ru"->"Русский";"en"->"Английский";else->book.str("lang").uppercase()});rows.add("Файл" to book.str("format").uppercase()+if(book.optLong("size")>0)", ${book.optLong("size")/1024} КБ" else "");if(book.optLong("addedAt")>0)rows.add("Добавлена" to java.text.SimpleDateFormat("d MMM yyyy",java.util.Locale("ru")).format(java.util.Date(book.optLong("addedAt"))));if(book.optInt("edits")>0)rows.add("Правки текста" to "${book.optInt("edits")} сохранений");val key=rows.toString();if(key!=infoKey){infoKey=key;infoBody.removeAllViews();rows.forEachIndexed{i,(label,value)->if(i>0)divider(infoBody);val row=a.line();row.addView(a.text(label,Type.SECONDARY,a.muted),LinearLayout.LayoutParams(0,-2,.35f));row.addView(a.text(value,Type.TEXT).apply{gravity=Gravity.END;setPadding(a.d(12),0,0,0)},LinearLayout.LayoutParams(0,-2,.65f));infoBody.addView(row)}}}
   a.followInsets(this){i->panel.layoutParams=(panel.layoutParams as LayoutParams).apply{topMargin=a.d(48)+i.top};content.setPadding(0,0,0,a.d(28)+i.bottom);top.setPadding(a.d(12)+i.left,a.d(18),a.d(12)+i.right,0);main.setPadding(a.d(20)+i.left,0,a.d(20)+i.right,0)}
   a.prefetchContent(book)
+  fun loadFacts(){val chIndex=book.optJSONObject("progress")?.optInt("ch")?:0;var found:BookJourney?=null;var length=0;var chTitle=""
+  a.look({val stats=a.library.dao.meta("stats")?.let{JSONObject(it.json).optJSONObject("data")}
+    val end=book.optLong("completedAt").takeIf{it>0&&Library.status(book)=="done"}?.let{java.time.Instant.ofEpochMilli(it).atZone(java.time.ZoneId.systemDefault()).toLocalDate()}?:java.time.LocalDate.now()
+    if(Library.status(book)!="want")found=BookJourney.of(stats,book,end)
+    val chapters=a.chapterIndex(book);length=chapters?.objects()?.sumOf{it.optInt("len")}?:0;chTitle=ChapterTitles.pretty(chapters?.optJSONObject(chIndex)?.str("title").orEmpty(),book.str("lang").startsWith("en"))}){
+    if(isShowing){journey=found;journeyLoaded=true;if(length>0)book.put("chars",length);chapterTitle=chTitle;updates.forEach{it()}}}}
   updates.forEach{it()};a.observeBook(this,book.str("id")){fresh->val coverChanged=book.optJSONObject("cover")?.toString()!=fresh.optJSONObject("cover")?.toString()
    // Sections that appear, disappear or change height move smoothly instead of snapping.
    val quiet=setOf("rating","review","reviewTags","reviewAt","updatedAt","ratedAt")
    val onlyReview=(book.keys().asSequence()+fresh.keys().asSequence()).toSet().all{k->k in quiet||book.opt(k)?.toString()==fresh.opt(k)?.toString()}
    if(!onlyReview&&!reduced()&&isShowing&&!closing)android.transition.TransitionManager.beginDelayedTransition(content,android.transition.AutoTransition().apply{duration=Motion.EMPHASIS;interpolator=MotionSpec.enter;ordering=android.transition.TransitionSet.ORDERING_TOGETHER})
-   replaceJson(book,fresh);updates.forEach{it()}
+   val was=Library.status(book);replaceJson(book,fresh);updates.forEach{it()}
+   // the card's facts (how long it was read, since when) follow the status: a book wanted again has none
+   if(Library.status(book)!=was)loadFacts()
    if(coverChanged&&!reduced()&&isShowing){heroCover.animate().cancel();heroCover.animate().alpha(.25f).scaleX(.96f).scaleY(.96f).setDuration(Motion.FAST).withEndAction{heroCover.invalidate();heroGlow.refresh();heroCover.animate().alpha(1f).scaleX(1f).scaleY(1f).setDuration(Motion.EMPHASIS).setInterpolator(Motion.expand.interpolator).start()}.start()}
    else{heroCover.invalidate();heroGlow.refresh()}}
-  val id=book.str("id");val chIndex=book.optJSONObject("progress")?.optInt("ch")?:0;var found:BookJourney?=null;var length=0;var chTitle=""
-  a.work({val stats=a.library.dao.meta("stats")?.let{JSONObject(it.json).optJSONObject("data")}
-    val end=book.optLong("completedAt").takeIf{it>0&&Library.status(book)=="done"}?.let{java.time.Instant.ofEpochMilli(it).atZone(java.time.ZoneId.systemDefault()).toLocalDate()}?:java.time.LocalDate.now()
-    if(Library.status(book)!="want")found=BookJourney.of(stats,book,end)
-    val chapters=a.chapterIndex(book);length=chapters?.objects()?.sumOf{it.optInt("len")}?:0;chTitle=ChapterTitles.pretty(chapters?.optJSONObject(chIndex)?.str("title").orEmpty(),book.str("lang").startsWith("en"))}){
-    if(isShowing){journey=found;journeyLoaded=true;if(length>0)book.put("chars",length);chapterTitle=chTitle;updates.forEach{it()}}}
+  loadFacts()
  }
  // Draw the shared cover explicitly in the root overlay coordinate space.
  // A transformed child inside a bounded saveLayer can be cropped by RenderNode

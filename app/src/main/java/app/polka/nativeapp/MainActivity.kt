@@ -16,6 +16,9 @@ import java.util.concurrent.TimeUnit
 class MainActivity : Activity() {
     lateinit var library: Library
     private val cpu=Executors.newFixedThreadPool(2)
+    /** Reading only (a book's facts, a cover): the database reads while it is being written or copied (WAL), so these do
+     *  not stand in the queue behind a save or the library's copy (that held a card's numbers back for seconds). */
+    private val reads=Executors.newFixedThreadPool(2)
     val screenMotion by lazy { ScreenMotion(this) }
     /** Which quote is on top of each book's deck on the «Цитаты» tab. */
     internal val quoteDeckIndex=mutableMapOf<String,Int>()
@@ -315,7 +318,7 @@ class MainActivity : Activity() {
     fun requestCover(book:JSONObject,done:(Bitmap?)->Unit) {
         val id=book.optJSONObject("cover")?.str("__polkaBlob")?.takeIf { it.isNotBlank() } ?: return
         covers.get(id)?.let { done(it); return }
-        work({
+        look({
             val bytes=library.dao.asset(id)?.bytes
             val bitmap=bytes?.let { BookImages.decode(it,900) }
             if(bitmap!=null) covers.put(id,bitmap)
@@ -346,6 +349,7 @@ class MainActivity : Activity() {
     fun dialog() = PolkaSheetBuilder(this)
     /** A failure said in plain words (see [ErrorText]); the system's own text stays under «Подробности». */
     fun errorDialog(e:Throwable) { val t=ErrorText.of(e); Alert(this,t.title,t.text,"Закрыть",cancel=null,details="${e.javaClass.simpleName}: ${e.message.orEmpty()}").show() }
+    fun look(action:()->Unit,done:()->Unit={}){if(reads.isShutdown)return;reads.execute{try{action();runOnUiThread{if(!isFinishing&&!isDestroyed)done()}}catch(_:Exception){}}}
     fun reload() { work({loadData()}) { initialized=true; books.forEach { fresh -> bookObservers.values.toList().filter { it.first==fresh.str("id") }.forEach { it.second(fresh.copyJson()) } }; render(true,false); if(profileOverlay!=null) refreshProfile(); checkpointSoon() } }
     fun checkpointSoon() { checkpointTask?.cancel(false); checkpointTask=io.schedule({ try { ArchiveIO.checkpoint(library,File(filesDir,"checkpoints")); getSharedPreferences("health",0).edit().remove("checkpointError").apply() } catch(e:Exception) { getSharedPreferences("health",0).edit().putString("checkpointError",e.message).apply() } }, 3, TimeUnit.SECONDS) }
     fun saveBook(book:JSONObject, done:()->Unit={}) { val copy=book.copyJson().put("modifiedAt",System.currentTimeMillis()); reader?.book?.takeIf { it.str("id")==copy.str("id") && it!==book }?.let { replaceJson(it,copy) }; work({library.save(copy)}) { publishBook(copy); if(reader==null) { render(true,false); if(profileOverlay!=null) refreshProfile() }; checkpointSoon(); done() } }
@@ -760,7 +764,7 @@ class MainActivity : Activity() {
         if(searchOpen||reader!=null)return
         root.isFocusable=true;root.isFocusableInTouchMode=true;root.requestFocus();f.clearFocus();if(currentFocus is android.widget.EditText)root.requestFocus()}
     override fun onWindowFocusChanged(hasFocus:Boolean){if(hasFocus)keepKeyboardDown();super.onWindowFocusChanged(hasFocus);if(hasFocus&&::root.isInitialized){ReaderWindow.configure(window,reader!=null,bg);root.requestApplyInsets()}}
-    override fun onDestroy() { destroying=true; Notice.current?.takeIf { it.a===this }?.dismissNow();root.childrenOpening()?.finish();bookCalendar?.dismiss();shelfReorder?.cancel();reader?.dispose();bookDetailSheet?.finish();checkpointTask?.cancel(false); io.execute { if(initialized) try { ArchiveIO.checkpoint(library,File(filesDir,"checkpoints")) } catch(_:Exception) {} }; io.shutdown();cpu.shutdownNow(); super.onDestroy() }
+    override fun onDestroy() { destroying=true; Notice.current?.takeIf { it.a===this }?.dismissNow();root.childrenOpening()?.finish();bookCalendar?.dismiss();shelfReorder?.cancel();reader?.dispose();bookDetailSheet?.finish();checkpointTask?.cancel(false); io.execute { if(initialized) try { ArchiveIO.checkpoint(library,File(filesDir,"checkpoints")) } catch(_:Exception) {} }; io.shutdown();cpu.shutdownNow();reads.shutdownNow(); super.onDestroy() }
     companion object {
         fun authors(book:JSONObject)=book.optJSONArray("authors")?.strings()?.joinToString(", ").orEmpty()
         fun autoTitle(key:String)=when(key) { "reading"->"Читаю"; "done"->"Прочитано"; "paused"->"Отложено"; else->"Хочу прочитать" }
