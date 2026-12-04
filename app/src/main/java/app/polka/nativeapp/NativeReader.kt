@@ -816,7 +816,7 @@ class NativeReader(private val a:MainActivity, override val book:JSONObject, pri
     private val editorInset=View.OnLayoutChangeListener{_,_,_,_,_,_,_,_,_->if(!editorOpen)return@OnLayoutChangeListener;val lp=scroll.layoutParams as FrameLayout.LayoutParams;val inset=(bottom.height-view.paddingBottom+a.d(12)).coerceAtLeast(0);if(lp.bottomMargin!=inset){lp.bottomMargin=inset;scroll.layoutParams=lp}}
     internal fun mountEditor(editor:EditText,toolbar:View){
         val reduced=a.reducedMotion
-        listOf(topBar,folio).forEach{v->v.animate().cancel();if(v.visibility!=View.VISIBLE||reduced){v.visibility=View.INVISIBLE}else v.animate().alpha(0f).setDuration(Motion.FAST).withEndAction{v.visibility=View.INVISIBLE;v.alpha=1f}.start()}
+        listOf(topBar,folio).forEach{v->v.animate().cancel();if(v.visibility!=View.VISIBLE||reduced){v.visibility=View.INVISIBLE}else v.animate().alpha(0f).setDuration(Motion.FAST).setInterpolator(MotionSpec.exit).withEndAction{v.visibility=View.INVISIBLE;v.alpha=1f}.start()}
         // the bottom panel stays (brought back if the bars were away) and turns into the editor's buttons
         chromeSprings[bottom]?.stop();bottom.animate().cancel();bottom.visibility=View.VISIBLE;bottom.alpha=1f;bottom.translationY=0f
         ribbon.visibility=View.INVISIBLE

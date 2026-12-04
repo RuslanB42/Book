@@ -237,7 +237,7 @@ internal class ReaderQuoteSelection(private val a:MainActivity,private val reade
     private fun selHandle():Int{val c=QuoteColors.rgb(QuoteColors.last(a));if(Color.luminance(reader.backgroundColor)<=.4)return Ui.alpha(c,0xff)
         val k=.62f;return Color.rgb((Color.red(c)*k).toInt(),(Color.green(c)*k).toInt(),(Color.blue(c)*k).toInt())}
     private fun pressable(v:View){v.setOnTouchListener{view,e->if(reduced)return@setOnTouchListener false
-        when(e.actionMasked){MotionEvent.ACTION_DOWN->view.animate().scaleX(.9f).scaleY(.9f).alpha(.7f).setDuration(Motion.FAST).start()
+        when(e.actionMasked){MotionEvent.ACTION_DOWN->view.animate().scaleX(.9f).scaleY(.9f).alpha(.7f).setDuration(Motion.FAST).setInterpolator(MotionSpec.enter).start()
             MotionEvent.ACTION_UP,MotionEvent.ACTION_CANCEL->view.animate().scaleX(1f).scaleY(1f).alpha(1f).setDuration(Motion.STANDARD).setInterpolator(Motion.expand.interpolator).start()};false}}
     override fun onDetachedFromWindow(){timer.removeCallbacksAndMessages(null);removeCallbacks(stripTimer);super.onDetachedFromWindow()}
     private fun point(offset:Int,end:Boolean,p:PointF):Boolean {

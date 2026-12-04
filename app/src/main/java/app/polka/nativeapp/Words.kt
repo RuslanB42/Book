@@ -416,7 +416,7 @@ internal class WordLesson(private val a:MainActivity){
         if(tried.add(id)){Words.grade(a,w,g);if(Words.known(w))learned+=id}
         queue.removeFirst()
         if(g==1){val n=(misses[id]?:0)+1;misses[id]=n;if(n<=2)queue.addLast(w) else done++} else done++}
-    private fun showNext(){next.visibility=View.VISIBLE;if(!reduced){next.alpha=0f;next.animate().alpha(1f).setDuration(MotionSpec.ASK_IN).start()}}
+    private fun showNext(){next.visibility=View.VISIBLE;if(!reduced){next.alpha=0f;next.animate().alpha(1f).setDuration(MotionSpec.ASK_IN).setInterpolator(MotionSpec.enter).start()}}
     private fun advance(){if(dialog==null)return;ask(false)}
     private fun finish(){
         bar.set(1f);next.visibility=View.GONE;hideKeyboard()

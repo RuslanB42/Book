@@ -182,8 +182,8 @@ internal class SoundChip(private val a:MainActivity,open:()->Unit):LinearLayout(
         animate().cancel()
         when{
             k!=null&&(was==null||was=="?"&&visibility!=View.VISIBLE)->{visibility=View.VISIBLE;if(motion){alpha=0f;scaleX=.7f;scaleY=.7f;animate().alpha(1f).scaleX(1f).scaleY(1f).setDuration(Motion.EMPHASIS).setInterpolator(Motion.expand.interpolator).start()}else{alpha=1f;scaleX=1f;scaleY=1f}}
-            k==null->{if(motion&&visibility==View.VISIBLE)animate().alpha(0f).scaleX(.7f).scaleY(.7f).setDuration(Motion.STANDARD).withEndAction{visibility=View.GONE}.start() else visibility=View.GONE}
-            motion->{label.alpha=0f;label.animate().alpha(1f).setDuration(Motion.STANDARD).start()}
+            k==null->{if(motion&&visibility==View.VISIBLE)animate().alpha(0f).scaleX(.7f).scaleY(.7f).setDuration(Motion.STANDARD).setInterpolator(MotionSpec.exit).withEndAction{visibility=View.GONE}.start() else visibility=View.GONE}
+            motion->{label.alpha=0f;label.animate().alpha(1f).setDuration(Motion.STANDARD).setInterpolator(MotionSpec.enter).start()}
         }}
 }
 
@@ -229,7 +229,7 @@ internal class AmbienceSheet(private val a:MainActivity){
     private fun toggle(k:String){if(Ambience.key==k)Ambience.stop(a) else Ambience.play(a,k)}
     private fun paint(animate:Boolean){tiles.forEach{it.refresh(animate)}
         val on=Ambience.key!=null;off.animate().cancel()
-        if(animate&&!reduced)off.animate().alpha(if(on)1f else 0f).setDuration(Motion.STANDARD).start() else off.alpha=if(on)1f else 0f;off.isClickable=on
+        if(animate&&!reduced)off.animate().alpha(if(on)1f else 0f).setDuration(Motion.STANDARD).setInterpolator(MotionSpec.move).start() else off.alpha=if(on)1f else 0f;off.isClickable=on
         for(i in 0 until mineBox.childCount)(mineBox.getChildAt(i) as? MineRow)?.refresh(animate)}
     /** [fresh]: the id of a sound just added — its row slides in. */
     private fun buildMine(fresh:String?){mineBox.removeAllViews();Ambience.mine(a).forEach{o->val row=MineRow(o).apply{minimumHeight=a.d(54)};mineBox.addView(row,LinearLayout.LayoutParams(-1,-2).apply{bottomMargin=a.d(8)})
@@ -249,7 +249,7 @@ internal class AmbienceSheet(private val a:MainActivity){
             addView(bars,LayoutParams(a.d(17),a.d(15),Gravity.TOP or Gravity.END).apply{topMargin=a.d(20);rightMargin=a.d(20)})}
         fun refresh(animate:Boolean){val now=Ambience.key==s.key;val motion=animate&&!reduced
             val text=if(now)(if(Ambience.playing)"играет" else "на паузе") else s.note
-            if(note.text!=text){if(motion){note.animate().cancel();note.animate().alpha(0f).translationY(-a.d(3).toFloat()).setDuration(Motion.FAST).withEndAction{note.text=text;note.translationY=a.d(3).toFloat();note.animate().alpha(1f).translationY(0f).setDuration(Motion.STANDARD).start()}.start()}else note.text=text}
+            if(note.text!=text){if(motion){note.animate().cancel();note.animate().alpha(0f).translationY(-a.d(3).toFloat()).setDuration(Motion.FAST).setInterpolator(MotionSpec.exit).withEndAction{note.text=text;note.translationY=a.d(3).toFloat();note.animate().alpha(1f).translationY(0f).setDuration(Motion.STANDARD).setInterpolator(MotionSpec.enter).start()}.start()}else note.text=text}
             bars.visibility=if(now)View.VISIBLE else View.INVISIBLE;bars.set(now&&Ambience.playing,motion&&now&&chosen==false)
             if(chosen==now&&anim==null){chosen=now;return};val becameOn=now&&chosen==false;chosen=now
             val to=if(now)1f else 0f;anim?.cancel()

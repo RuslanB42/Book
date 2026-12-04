@@ -194,10 +194,10 @@ internal class ReviewBlock(private val a:MainActivity,private val book:JSONObjec
     private fun swapChips(n:Int){if(reduced||!isAttachedToWindow){fillChips(n,false);return}
         val old=(0 until chips.childCount).map{chips.getChildAt(it)}
         if(old.isEmpty()){fillChips(n,true);return}
-        old.forEach{it.animate().cancel();it.animate().alpha(0f).setStartDelay(0).setDuration(Motion.FAST).start()}
+        old.forEach{it.animate().cancel();it.animate().alpha(0f).setStartDelay(0).setDuration(Motion.FAST).setInterpolator(MotionSpec.exit).start()}
         chips.postDelayed({if(!isAttachedToWindow)return@postDelayed
             morph(!reduced){fillChips(shownRating,false)}
-            for(i in 0 until chips.childCount){val c=chips.getChildAt(i);c.alpha=0f;c.animate().alpha(1f).setStartDelay(40L+i*30).setDuration(Motion.STANDARD).start()}},130)}
+            for(i in 0 until chips.childCount){val c=chips.getChildAt(i);c.alpha=0f;c.animate().alpha(1f).setStartDelay(40L+i*30).setDuration(Motion.STANDARD).setInterpolator(MotionSpec.enter).start()}},130)}
     private fun enter(v:View,delay:Long){if(reduced)return;v.alpha=0f;v.translationY=a.d(8).toFloat()
         v.animate().alpha(1f).translationY(0f).setStartDelay(delay).setDuration(Motion.EMPHASIS).setInterpolator(MotionSpec.enter).start()}
 
@@ -238,8 +238,8 @@ internal class ReviewBlock(private val a:MainActivity,private val book:JSONObjec
         val after=listOf(editor,note).filter{it.visibility==VISIBLE}
         measure(MeasureSpec.makeMeasureSpec(width,MeasureSpec.EXACTLY),MeasureSpec.makeMeasureSpec(0,MeasureSpec.UNSPECIFIED));val h1=measuredHeight
         val leaving=before-after.toSet();val coming=after-before.toSet()
-        leaving.forEach{v->v.visibility=VISIBLE;v.animate().cancel();v.animate().alpha(0f).setStartDelay(0).setDuration(Motion.FAST).withEndAction{v.visibility=GONE;v.alpha=1f}.start()}
-        coming.forEach{v->v.animate().cancel();v.alpha=0f;v.animate().alpha(1f).setStartDelay(if(leaving.isEmpty())60 else 150).setDuration(Motion.STANDARD).start()}
+        leaving.forEach{v->v.visibility=VISIBLE;v.animate().cancel();v.animate().alpha(0f).setStartDelay(0).setDuration(Motion.FAST).setInterpolator(MotionSpec.exit).withEndAction{v.visibility=GONE;v.alpha=1f}.start()}
+        coming.forEach{v->v.animate().cancel();v.alpha=0f;v.animate().alpha(1f).setStartDelay(if(leaving.isEmpty())60 else 150).setDuration(Motion.STANDARD).setInterpolator(MotionSpec.enter).start()}
         val lp=layoutParams;lp.height=h0;layoutParams=lp
         hAnim=ValueAnimator.ofInt(h0,h1).apply{duration=Motion.EMPHASIS;interpolator=MotionSpec.enter
             addUpdateListener{val l=layoutParams;l.height=it.animatedValue as Int;layoutParams=l}

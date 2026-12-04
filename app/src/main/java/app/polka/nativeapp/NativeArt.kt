@@ -68,7 +68,7 @@ class CoverView(context: Context, private val book: JSONObject, private val imag
     /** Set to play the check's coming once, the first time it is drawn; called when it starts. */
     internal var markIntro:(()->Unit)?=null
     private fun playMark(){val reduced=(context as? MainActivity)?.reducedMotion==true;if(reduced)return
-        markGrow=0f;android.animation.ValueAnimator.ofFloat(0f,1f).apply{duration=Motion.EMPHASIS+120;interpolator=android.view.animation.LinearInterpolator()
+        markGrow=0f;android.animation.ValueAnimator.ofFloat(0f,1f).apply{duration=Motion.LONG;interpolator=android.view.animation.LinearInterpolator()
             addUpdateListener{markGrow=it.animatedValue as Float;invalidate()};addListener(object:android.animation.AnimatorListenerAdapter(){override fun onAnimationEnd(x:android.animation.Animator){markGrow=1f;invalidate()}});start()}}
     private val markPop=android.view.animation.OvershootInterpolator(2.2f)
     private val markMeasure=PathMeasure();private val markPart=Path()

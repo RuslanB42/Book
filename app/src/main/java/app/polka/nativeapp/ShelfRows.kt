@@ -52,7 +52,7 @@ internal class ShelfRow(private val a:MainActivity,var key:String,private var ti
         // the bin sits right before the grip, at the same place on every card
         remove?.let{f->trash.setOnClickListener{if(editing){commitRename();askDelete()}};a.press(trash);end.addView(trash,FrameLayout.LayoutParams(a.d(40),a.d(44),Gravity.CENTER_VERTICAL or Gravity.END).apply{rightMargin=a.d(38)})
             pill.setOnClickListener{if(ask<.5f)return@setOnClickListener;a.touchWatchers.remove(outside);pill.isClickable=false
-                pill.animate().scaleX(.94f).scaleY(.94f).setDuration(Motion.FAST).withEndAction{pill.animate().scaleX(1f).scaleY(1f).setDuration(Motion.FAST).start()}.start();f()}
+                pill.animate().scaleX(.94f).scaleY(.94f).setDuration(Motion.FAST).setInterpolator(MotionSpec.enter).withEndAction{pill.animate().scaleX(1f).scaleY(1f).setDuration(Motion.FAST).setInterpolator(MotionSpec.enter).start()}.start();f()}
             end.addView(pill,FrameLayout.LayoutParams(a.d(40),a.d(32),Gravity.CENTER_VERTICAL or Gravity.END).apply{rightMargin=a.d(40)})}
         // a status (a small shelf of the block above) is only moved: its grip shows in edit mode, no bin, no name field
         head.addView(end,LayoutParams(-2,a.d(44)))
@@ -142,7 +142,7 @@ internal class ShelfRow(private val a:MainActivity,var key:String,private var ti
             val i=head.indexOfChild(name);head.addView(f,i,LayoutParams(-2,-2));name.visibility=View.GONE
             followKeyboard()
             f.requestFocus();(a.getSystemService(android.content.Context.INPUT_METHOD_SERVICE) as android.view.inputmethod.InputMethodManager).showSoftInput(f,0)}}
-        if(a.reducedMotion||pen.alpha<=0f)swap() else pen.animate().alpha(0f).setDuration(Motion.FAST).withEndAction{swap()}.start()}
+        if(a.reducedMotion||pen.alpha<=0f)swap() else pen.animate().alpha(0f).setDuration(Motion.FAST).setInterpolator(MotionSpec.exit).withEndAction{swap()}.start()}
     /** The page rides on the keyboard: frame by frame, as far as needed for this card to stay above it, by moving the
      *  page as a picture (no layout); it comes back down the same way as the keyboard closes. */
     private fun followKeyboard()=a.rideKeyboard(head)
@@ -154,11 +154,11 @@ internal class ShelfRow(private val a:MainActivity,var key:String,private var ti
         androidx.core.view.WindowCompat.getInsetsController(a.window,f).hide(androidx.core.view.WindowInsetsCompat.Type.ime())
         if(f.hasFocus()){a.root.isFocusableInTouchMode=true;a.root.requestFocus()}
         (f.parent as? ViewGroup)?.removeView(f);name.visibility=View.VISIBLE
-        pen.animate().cancel();if(editing&&rename!=null)pen.animate().alpha(.8f).setDuration(Motion.FAST).start()
+        pen.animate().cancel();if(editing&&rename!=null)pen.animate().alpha(.8f).setDuration(Motion.FAST).setInterpolator(MotionSpec.enter).start()
         // the shelves reload after a rename: let this tap finish first
         if(next.isNotBlank()&&next!=title){name.text=next;title=next;if(key.startsWith("s:"))key="s:$next";head.contentDescription="$next, ${MainActivity.countBooks(list.size)}";centerName();settleBreath();val r=rename;a.root.post{r?.invoke(next)}}}
     /** Saved: the card breathes once. */
-    private fun settleBreath(){if(a.reducedMotion)return;head.animate().scaleX(1.012f).scaleY(1.012f).setDuration(Motion.FAST).setInterpolator(MotionSpec.enter).withEndAction{head.animate().scaleX(1f).scaleY(1f).setDuration(Motion.STANDARD).start()}.start()}
+    private fun settleBreath(){if(a.reducedMotion)return;head.animate().scaleX(1.012f).scaleY(1.012f).setDuration(Motion.FAST).setInterpolator(MotionSpec.enter).withEndAction{head.animate().scaleX(1f).scaleY(1f).setDuration(Motion.STANDARD).setInterpolator(MotionSpec.enter).start()}.start()}
 
     /** Six-dot grip; dragging it moves the shelf. */
     internal inner class Grip:View(a){
@@ -219,7 +219,7 @@ internal class ShelfMorph(private val a:MainActivity,val trip:Trip,private val t
         /** A shelf is opening or closing: no second tap, back or swipe meanwhile. */
         var busy=false;private set
         fun box(v:View):RectF{val at=IntArray(2);v.getLocationOnScreen(at);return RectF(at[0].toFloat(),at[1].toFloat(),(at[0]+v.width).toFloat(),(at[1]+v.height).toFloat())}
-        private const val OPEN=420L;private const val CLOSE=380L
+        private const val OPEN=MotionSpec.DEEP_IN;private const val CLOSE=MotionSpec.DEEP_BACK
         private val close=MotionSpec.enter
     }
     private val W get()=a.root.width.toFloat()
@@ -346,8 +346,8 @@ internal class ShelfSlot(private val a:MainActivity,private val create:(String)-
             setOnEditorActionListener{_,act,_->if(act==android.view.inputmethod.EditorInfo.IME_ACTION_DONE){commit();true}else false}
             setOnFocusChangeListener{v,has->if(!has)v.post{if(field===v)commit()}}}
         field=f;isClickable=false;light(1f)
-        label.animate().alpha(0f).setDuration(Motion.FAST).start()
-        addView(f,LayoutParams(-1,-1));f.animate().alpha(1f).setStartDelay(60).setDuration(Motion.FAST).start()
+        label.animate().alpha(0f).setDuration(Motion.FAST).setInterpolator(MotionSpec.exit).start()
+        addView(f,LayoutParams(-1,-1));f.animate().alpha(1f).setStartDelay(60).setDuration(Motion.FAST).setInterpolator(MotionSpec.enter).start()
         a.rideKeyboard(this)
         f.requestFocus();(a.getSystemService(android.content.Context.INPUT_METHOD_SERVICE) as android.view.inputmethod.InputMethodManager).showSoftInput(f,0)}
     fun commit(){val f=field?:return;field=null;val next=f.text.toString().trim()
@@ -357,8 +357,8 @@ internal class ShelfSlot(private val a:MainActivity,private val create:(String)-
         if(f.hasFocus()){a.root.isFocusableInTouchMode=true;a.root.requestFocus()}
         val made=next.isNotBlank()&&create(next)
         // the typed name leaves with the new shelf; the place quietly becomes «+ Новая полка» again
-        f.animate().alpha(0f).setStartDelay(0).setDuration(if(made)Motion.FAST else Motion.FAST).withEndAction{removeView(f)}.start()
-        label.animate().alpha(1f).setStartDelay(if(made)200 else 80).setDuration(Motion.STANDARD).start()
+        f.animate().alpha(0f).setStartDelay(0).setDuration(if(made)Motion.FAST else Motion.FAST).setInterpolator(MotionSpec.exit).withEndAction{removeView(f)}.start()
+        label.animate().alpha(1f).setStartDelay(if(made)200 else 80).setDuration(Motion.STANDARD).setInterpolator(MotionSpec.enter).start()
         light(0f);isClickable=true
         // from the «+» menu: the new shelf has grown above (420 ms); then the place folds away
         fold(if(made)380L else 120L)}

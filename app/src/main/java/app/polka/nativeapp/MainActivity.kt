@@ -488,13 +488,13 @@ class MainActivity : Activity() {
             addView(CoverView(this@MainActivity,book,cover(book)).apply{readMark=read(book);if(readMark&&freshRead.contains(book.str("id")))markIntro={freshRead.remove(book.str("id"))}},LinearLayout.LayoutParams(-1,-2))
             space(this,16); addView(text(book.str("title"),Type.TEXT).apply { maxLines=2; ellipsize=android.text.TextUtils.TruncateAt.END }); space(this,4); addView(text(authors(book),Type.TEXT,muted).apply { maxLines=1; ellipsize=android.text.TextUtils.TruncateAt.END }); if(bar(book)) { val holder=col().apply{clipChildren=false;clipToPadding=false};space(holder,12);progressRow(holder,book,true);addView(holder)
                 val id=book.str("id");if(id in leaving)holder.post{holder.animate().alpha(0f).setDuration(Motion.STANDARD).setInterpolator(MotionSpec.enter).start()
-                    grid?.collapse(index/columns(),d(38),120L,Motion.EMPHASIS+100){leaving.remove(id)}} }
+                    grid?.collapse(index/columns(),d(38),120L,Motion.EMPHASIS){leaving.remove(id)}} }
             setOnClickListener { detail(book,this) }; contentDescription="${book.str("title")}, ${authors(book)}"; tag="grid:"+book.str("id")
         } }
         val cols=columns();val gap=d(24);val paint=android.text.TextPaint().apply { textSize=Type.TEXT*resources.displayMetrics.scaledDensity;typeface=PolkaFonts.sans(400) }
         val virtual=VirtualGrid(this,list.size,cols,gap,d(30),{ row,w -> val batch=list.subList(row*cols,minOf(list.size,(row+1)*cols)); val lines=batch.maxOfOrNull { if(paint.measureText(it.str("title"))>w)2 else 1 } ?: 1
             (w*1.5f).toInt()+d(16)+(18*resources.displayMetrics.scaledDensity*lines).toInt()+d(4)+(17*resources.displayMetrics.scaledDensity).toInt()+if(batch.any{bar(it)})d(38)else 0
-        },::cell);grid=virtual;if(leaving.isNotEmpty())virtual.postDelayed({leaving.clear();virtual.regeometry()},Motion.EMPHASIS+700);if(reorder)virtual.reorder=ShelfReorder(this,virtual,list) { saveGridOrder(it) };into.addView(col().apply{clipChildren=false;clipToPadding=false;setPadding(d(2),d(6),d(5),0);addView(virtual,LinearLayout.LayoutParams(-1,-2))},LinearLayout.LayoutParams(-1,-2))
+        },::cell);grid=virtual;if(leaving.isNotEmpty())virtual.postDelayed({leaving.clear();virtual.regeometry()},Motion.LONG+Motion.EMPHASIS);if(reorder)virtual.reorder=ShelfReorder(this,virtual,list) { saveGridOrder(it) };into.addView(col().apply{clipChildren=false;clipToPadding=false;setPadding(d(2),d(6),d(5),0);addView(virtual,LinearLayout.LayoutParams(-1,-2))},LinearLayout.LayoutParams(-1,-2))
     }
     fun navigation() {
         val nav=nativeNavigation ?: PolkaNavigation(this).also { nativeNavigation=it }

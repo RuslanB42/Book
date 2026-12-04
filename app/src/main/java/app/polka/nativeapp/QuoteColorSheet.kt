@@ -153,7 +153,7 @@ internal class QuoteColorSheet(private val a:MainActivity,private val readerBg:I
             setOnClickListener{if(editing)remove() else{Color.colorToHSV((0xff shl 24) or QuoteColors.rgb(hex),hsv);changed(true)}}
             setOnLongClickListener{if(!editing){haptic(a,Haptic.LONG);setEditing(true)};true}}
         private fun remove(){QuoteColors.setSaved(a,QuoteColors.saved(a).filter{it!=hex})
-            if(reduced){buildRow(null);return};animate().scaleX(.2f).scaleY(.2f).alpha(0f).setDuration(Motion.FAST).withEndAction{buildRow(null)}.start()}
+            if(reduced){buildRow(null);return};animate().scaleX(.2f).scaleY(.2f).alpha(0f).setDuration(Motion.FAST).setInterpolator(MotionSpec.exit).withEndAction{buildRow(null)}.start()}
         override fun onDraw(c:Canvas){val cx=width/2f;val cy=height/2f;val r=a.d(17).toFloat()
             if(ring>0f){p.style=Paint.Style.STROKE;p.strokeWidth=a.d(2f);p.color=a.fg;p.alpha=(255*ring).toInt();c.drawCircle(cx,cy,r+a.d(4f),p);p.alpha=255}
             p.style=Paint.Style.FILL;p.color=(0xff shl 24) or QuoteColors.rgb(hex);c.drawCircle(cx,cy,r,p)

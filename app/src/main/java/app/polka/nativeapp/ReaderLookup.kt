@@ -199,7 +199,7 @@ internal class LookupSheet(private val a:MainActivity,private val readerBg:Int,p
     private fun content(build:LinearLayout.()->Unit){
         val h0=holder.height;body.removeAllViews();body.build()
         if(h0>0&&!reduced){holder.post{val h1=holder.height;if(h1!=h0){holder.translationY=(h1-h0).toFloat();holder.animate().translationY(0f).setDuration(Motion.STANDARD).setInterpolator(MotionSpec.enter).start()}}}
-        body.alpha=0f;body.animate().alpha(1f).setDuration(if(reduced)0 else Motion.FAST).start()}
+        body.alpha=0f;body.animate().alpha(1f).setDuration(if(reduced)0 else Motion.FAST).setInterpolator(MotionSpec.enter).start()}
     private fun loading()=content{addView(ProgressBar(a).apply{isIndeterminate=true;indeterminateTintList=android.content.res.ColorStateList.valueOf(a.muted)},LinearLayout.LayoutParams(a.d(28),a.d(28)).apply{gravity=Gravity.CENTER_HORIZONTAL;topMargin=a.d(18);bottomMargin=a.d(26)})}
     private fun hairline(p:LinearLayout)=p.addView(View(a).apply{setBackgroundColor(Ui.line(a.light))},LinearLayout.LayoutParams(-1,1).apply{topMargin=a.d(14);bottomMargin=a.d(14)})
     private fun round(kind:String,desc:String,fn:()->Unit)=FrameLayout(a).apply{background=a.shape(quiet,Radius.R20);isClickable=true;contentDescription=desc;a.press(this);setOnClickListener{fn()}

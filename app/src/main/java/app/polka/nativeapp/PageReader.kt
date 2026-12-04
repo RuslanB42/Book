@@ -178,7 +178,7 @@ internal class PageReader(private val a:MainActivity,override val book:JSONObjec
     private fun setMode(m:String,animate:Boolean){mode=m;stage.removeAllViews();paged=null;ribbon=null
         if(m=="ribbon")ribbon=RibbonView().also{stage.addView(it,FrameLayout.LayoutParams(-1,-1));it.post{it.scrollTo(page)}}
         else paged=PagedView().also{stage.addView(it,FrameLayout.LayoutParams(-1,-1));it.post{it.show(page,false)}}
-        if(animate&&!reduced){stage.alpha=0f;stage.animate().alpha(1f).setDuration(Motion.STANDARD).start()}
+        if(animate&&!reduced){stage.alpha=0f;stage.animate().alpha(1f).setDuration(Motion.STANDARD).setInterpolator(MotionSpec.enter).start()}
         // the strip runs the way the pages turn
         strip.layoutDirection=if(rtl&&m!="ribbon")View.LAYOUT_DIRECTION_RTL else View.LAYOUT_DIRECTION_LTR
         root.post{paint()}}

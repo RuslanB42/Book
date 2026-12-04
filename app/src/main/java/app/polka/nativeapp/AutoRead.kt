@@ -281,7 +281,7 @@ internal class AutoRead(private val a:MainActivity,private val r:AutoHost){
         c.addView(TextView(a).apply{text="Вернуться к $label";textSize=Type.TEXT;typeface=PolkaFonts.sans(500);setTextColor(ink);setPadding(a.d(8),0,0,0)})
         r.autoView.addView(c,FrameLayout.LayoutParams(-2,a.d(40),Gravity.BOTTOM or Gravity.CENTER_HORIZONTAL).apply{bottomMargin=a.d(44)+r.autoInset()});chip=c
         c.postDelayed({hideChip()},10_000)}
-    private fun hideChip(){val c=chip?:return;chip=null;c.animate().alpha(0f).setDuration(MotionSpec.ASK_OUT).withEndAction{(c.parent as? ViewGroup)?.removeView(c)}.start()}
+    private fun hideChip(){val c=chip?:return;chip=null;c.animate().alpha(0f).setDuration(MotionSpec.ASK_OUT).setInterpolator(MotionSpec.exit).withEndAction{(c.parent as? ViewGroup)?.removeView(c)}.start()}
 }
 
 /** A reader the automatic reading runs in: the book reader, or the one for comics and PDF. */

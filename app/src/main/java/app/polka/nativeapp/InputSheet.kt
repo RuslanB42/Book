@@ -41,7 +41,7 @@ internal fun MainActivity.inputDialog(title:String,value:String="",hint:String="
     fun ready()=input.text.toString().trim().let{it.isNotEmpty()&&it!=value.trim()}
     // (the sheet itself lets the keyboard go first and leaves after it, see PolkaSheetBuilder.dismiss)
     val go=button(action,true){if(ready()){val v=input.text.toString().trim();sheet?.dismiss();done(v)}}
-    fun paint(){val on=ready();go.isEnabled=on;go.animate().alpha(if(on)1f else .38f).setDuration(Motion.FAST).start()}
+    fun paint(){val on=ready();go.isEnabled=on;go.animate().alpha(if(on)1f else .38f).setDuration(Motion.FAST).setInterpolator(MotionSpec.move).start()}
     go.alpha=if(ready())1f else .38f;go.isEnabled=ready()
     box.addView(go,LinearLayout.LayoutParams(-1,d(52)))
     input.addTextChangedListener(object:TextWatcher{override fun beforeTextChanged(s:CharSequence?,a:Int,b:Int,c:Int){};override fun onTextChanged(s:CharSequence?,a:Int,b:Int,c:Int){}
