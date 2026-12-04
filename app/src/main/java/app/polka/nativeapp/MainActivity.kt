@@ -486,19 +486,22 @@ class MainActivity : Activity() {
         // a book just marked read: its bar stays for now and melts away (see below), the check comes in beside it
         val leaving=if(reducedMotion)mutableSetOf() else list.filter{read(it)&&freshRead.contains(it.str("id"))}.map{it.str("id")}.toMutableSet()
         fun bar(b:JSONObject)=(!read(b)||b.str("id") in leaving)&&(b.optJSONObject("progress")?.optDouble("pct") ?: 0.0)>0
-        var grid:VirtualGrid?=null
+        var grid:VirtualGrid?=null;var rowHeight:((Int,Int)->Int)?=null
         fun cell(index:Int):View { val book=list[index];return col().apply {
             clipChildren=false;clipToPadding=false
             addView(CoverView(this@MainActivity,book,cover(book)).apply{readMark=read(book);if(readMark&&freshRead.contains(book.str("id")))markIntro={freshRead.remove(book.str("id"))}},LinearLayout.LayoutParams(-1,-2))
             space(this,16); addView(text(book.str("title"),Type.TEXT).apply { maxLines=2; ellipsize=android.text.TextUtils.TruncateAt.END }); space(this,4); addView(text(authors(book),Type.TEXT,muted).apply { maxLines=1; ellipsize=android.text.TextUtils.TruncateAt.END }); if(bar(book)) { val holder=col().apply{clipChildren=false;clipToPadding=false};space(holder,12);progressRow(holder,book,true);addView(holder)
                 val id=book.str("id");if(id in leaving)holder.post{holder.animate().alpha(0f).setDuration(Motion.STANDARD).setInterpolator(MotionSpec.enter).start()
-                    grid?.collapse(index/columns(),d(38),120L,Motion.EMPHASIS){leaving.remove(id)}} }
+                    // the row folds only by what it really loses: a neighbour that still has its bar keeps the row as tall as it was
+                    val g=grid;val row=index/columns();val height=rowHeight
+                    val by=if(g==null||height==null)0 else {val with=height(row,g.cellW);leaving.remove(id);val without=height(row,g.cellW);leaving.add(id);with-without}
+                    if(by>0)g?.collapse(row,by,120L,Motion.EMPHASIS){leaving.remove(id)} else holder.postDelayed({leaving.remove(id)},120L+Motion.STANDARD)} }
             setOnClickListener { detail(book,this) }; contentDescription="${book.str("title")}, ${authors(book)}"; tag="grid:"+book.str("id")
         } }
         val cols=columns();val gap=d(24);val paint=android.text.TextPaint().apply { textSize=Type.TEXT*resources.displayMetrics.scaledDensity;typeface=PolkaFonts.sans(400) }
-        val virtual=VirtualGrid(this,list.size,cols,gap,d(30),{ row,w -> val batch=list.subList(row*cols,minOf(list.size,(row+1)*cols)); val lines=batch.maxOfOrNull { if(paint.measureText(it.str("title"))>w)2 else 1 } ?: 1
+        val virtual=VirtualGrid(this,list.size,cols,gap,d(30),{ row,w -> rowHeight!!(row,w) },::cell);rowHeight={ row,w -> val batch=list.subList(row*cols,minOf(list.size,(row+1)*cols)); val lines=batch.maxOfOrNull { if(paint.measureText(it.str("title"))>w)2 else 1 } ?: 1
             (w*1.5f).toInt()+d(16)+(18*resources.displayMetrics.scaledDensity*lines).toInt()+d(4)+(17*resources.displayMetrics.scaledDensity).toInt()+if(batch.any{bar(it)})d(38)else 0
-        },::cell);grid=virtual;if(leaving.isNotEmpty())virtual.postDelayed({leaving.clear();virtual.regeometry()},Motion.LONG+Motion.EMPHASIS);if(reorder)virtual.reorder=ShelfReorder(this,virtual,list) { saveGridOrder(it) };into.addView(col().apply{clipChildren=false;clipToPadding=false;setPadding(d(2),d(6),d(5),0);addView(virtual,LinearLayout.LayoutParams(-1,-2))},LinearLayout.LayoutParams(-1,-2))
+        };grid=virtual;if(leaving.isNotEmpty())virtual.postDelayed({leaving.clear();virtual.regeometry(true)},Motion.LONG+Motion.EMPHASIS);if(reorder)virtual.reorder=ShelfReorder(this,virtual,list) { saveGridOrder(it) };into.addView(col().apply{clipChildren=false;clipToPadding=false;setPadding(d(2),d(6),d(5),0);addView(virtual,LinearLayout.LayoutParams(-1,-2))},LinearLayout.LayoutParams(-1,-2))
     }
     fun navigation() {
         val nav=nativeNavigation ?: PolkaNavigation(this).also { nativeNavigation=it }

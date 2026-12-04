@@ -29,13 +29,16 @@ class VirtualGrid(context:Context,private val count:Int,private val columns:Int,
     /** Rows being folded shorter, by how much (a bar leaving a cell). */
     private val shrink=HashMap<Int,Int>()
     /** Measure the rows again (their heights as [rowHeight] gives them now). */
-    internal fun regeometry(){measuredWidthKey=-1;requestLayout()}
+    internal fun regeometry(rebuild:Boolean=false){if(rebuild)baseWidth=-1;measuredWidthKey=-1;requestLayout()}
+    /** The rows' own heights (their titles measured) are worked out once per width, not on every frame of a fold. */
+    private var base=IntArray(0);private var baseWidth=-1
+    internal val cellW get()=cellWidth
     /** Row [row] gets [by] shorter over [ms]: what is below it slides up with it; [done] runs just before the new height is the row's own. */
     internal fun collapse(row:Int,by:Int,delay:Long,ms:Long,done:()->Unit){
         android.animation.ValueAnimator.ofFloat(0f,1f).apply{startDelay=delay;duration=ms;interpolator=MotionSpec.enter
             addUpdateListener{shrink[row]=(by*(it.animatedValue as Float)).toInt();regeometry()}
-            addListener(object:android.animation.AnimatorListenerAdapter(){override fun onAnimationEnd(x:android.animation.Animator){done();shrink.remove(row);regeometry()}});start()}}
-    private fun geometry(width:Int){measuredWidthKey=width;cellWidth=((width-gap*(columns-1))/columns).coerceAtLeast(1);val rows=(count+columns-1)/columns;sizes=IntArray(rows){(rowHeight(it,cellWidth)-(shrink[it]?:0)).coerceAtLeast(0)};offsets=IntArray(rows);for(i in 1 until rows)offsets[i]=offsets[i-1]+sizes[i-1]+rowGap}
+            addListener(object:android.animation.AnimatorListenerAdapter(){override fun onAnimationEnd(x:android.animation.Animator){done();shrink.remove(row);regeometry(true)}});start()}}
+    private fun geometry(width:Int){measuredWidthKey=width;cellWidth=((width-gap*(columns-1))/columns).coerceAtLeast(1);val rows=(count+columns-1)/columns;if(baseWidth!=width){base=IntArray(rows){rowHeight(it,cellWidth)};baseWidth=width};sizes=IntArray(rows){(base[it]-(shrink[it]?:0)).coerceAtLeast(0)};offsets=IntArray(rows);for(i in 1 until rows)offsets[i]=offsets[i-1]+sizes[i-1]+rowGap}
     private fun measureCells(){live.forEach{(i,v)->v.measure(MeasureSpec.makeMeasureSpec(cellWidth,MeasureSpec.EXACTLY),MeasureSpec.makeMeasureSpec(sizes[i/columns],MeasureSpec.AT_MOST))}}
     override fun onMeasure(ws:Int,hs:Int){val width=MeasureSpec.getSize(ws);if(measuredWidthKey!=width)geometry(width);setMeasuredDimension(width,if(sizes.isEmpty())0 else offsets.last()+sizes.last());if(live.isEmpty()&&count>0)materialize(0,minOf(sizes.lastIndex,2));measureCells()}
     override fun onLayout(changed:Boolean,l:Int,t:Int,r:Int,b:Int){sync();place()}
@@ -58,7 +61,7 @@ class VirtualGrid(context:Context,private val count:Int,private val columns:Int,
     internal fun move(from:Int,to:Int,mutate:()->Unit,animate:Boolean){if(from==to)return
         val before=live.values.associateWith{floatArrayOf(it.left+it.translationX,it.top+it.translationY)}
         val remap=sortedMapOf<Int,View>();live.forEach{(i,v)->val next=when{ i==from->to;from<to&&i in from+1..to->i-1;to<from&&i in to until from->i+1;else->i };remap[next]=v};live.clear();live.putAll(remap)
-        mutate();geometry(width);measureCells();place();requestLayout()
+        mutate();baseWidth=-1;geometry(width);measureCells();place();requestLayout()
         live.values.forEach{v->val old=before[v]?:return@forEach;v.animate().cancel();v.translationX=old[0]-v.left;v.translationY=old[1]-v.top;if(animate&&v!==pinned)v.animate().translationX(0f).translationY(0f).setDuration(Motion.STANDARD).setInterpolator(MotionSpec.enter).start()else{v.translationX=0f;v.translationY=0f}}
     }
 }
