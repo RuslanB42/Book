@@ -219,7 +219,7 @@ internal class ShelfMorph(private val a:MainActivity,val trip:Trip,private val t
         /** A shelf is opening or closing: no second tap, back or swipe meanwhile. */
         var busy=false;private set
         fun box(v:View):RectF{val at=IntArray(2);v.getLocationOnScreen(at);return RectF(at[0].toFloat(),at[1].toFloat(),(at[0]+v.width).toFloat(),(at[1]+v.height).toFloat())}
-        private const val OPEN=520L;private const val CLOSE=440L
+        private const val OPEN=420L;private const val CLOSE=380L
         private val close=MotionSpec.enter
     }
     private val W get()=a.root.width.toFloat()
@@ -281,13 +281,10 @@ internal class ShelfMorph(private val a:MainActivity,val trip:Trip,private val t
     fun open(){busy=true;attach(true)
         a.root.viewTreeObserver.addOnPreDrawListener(object:ViewTreeObserver.OnPreDrawListener{override fun onPreDraw():Boolean{a.root.viewTreeObserver.removeOnPreDrawListener(this)
             full();pose(0f)
-            later{run(0f,1f,OPEN,MotionSpec.enter,{pose(it)}){detach();busy=false}};return false}})}
-    /** The motion starts once the frames that build the page and its layer are drawn, so none of its steps is lost
-     *  to them (they hold the first pose, which looks exactly like what was there). */
-    private fun later(f:()->Unit){val ch=android.view.Choreographer.getInstance();ch.postFrameCallback{ch.postFrameCallback{if(page!=null)f()}}}
+            run(0f,1f,OPEN,MotionSpec.enter,{pose(it)}){detach();busy=false};return false}})}
     /** Back into the card (the back button or the system back). */
     fun close(){busy=true;attach(true);full();pose(1f)
-        later{run(1f,0f,CLOSE,close,{pose(it)}){busy=false;toList()}}}
+        run(1f,0f,CLOSE,close,{pose(it)}){busy=false;toList()}}
     // ── the swipe back ──
     override val swipeView:View get()=a.scroll
     override fun swipeReady()=!busy&&anim==null&&a.backdrop!=null&&!a.shelvesEditing
@@ -296,7 +293,7 @@ internal class ShelfMorph(private val a:MainActivity,val trip:Trip,private val t
         home.set(left,top,left+w,top+h);pose(1f,a.d(26)*(q*5f).coerceAtMost(1f))}
     override fun swipeEnd(go:Boolean){if(!holding)return;holding=false
         if(go){busy=true;underlay(true);val r=radius;pose(1f,r)
-            later{run(1f,0f,CLOSE,close,{pose(it,r)}){busy=false;toList()}};return}
+            run(1f,0f,CLOSE,close,{pose(it,r)}){busy=false;toList()};return}
         val h0=RectF(home);val r0=radius
         run(0f,1f,MotionSpec.SETTLE,MotionSpec.move,{t->home.set(h0.left*(1-t),h0.top*(1-t),h0.right+(W-h0.right)*t,h0.bottom+(H-h0.bottom)*t);pose(1f,r0*(1-t))}){detach()}}
 }
