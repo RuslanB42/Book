@@ -32,9 +32,9 @@ internal class AddMenu(private val a:MainActivity){
         clock=ValueAnimator.ofFloat(0f,total.toFloat()).apply{duration=total;interpolator=LinearInterpolator()
             addUpdateListener{val ms=it.animatedValue as Float
                 val t=spring.interpolator.getInterpolation((ms/spring.duration).coerceIn(0f,1f))
-                val rows=FloatArray(v.rows.size){i->MotionSpec.enter.getInterpolation(((ms-150f-45f*i)/300f).coerceIn(0f,1f))}
-                v.pose(t,MotionSpec.enter.getInterpolation((ms/260f).coerceIn(0f,1f)),rows,MotionSpec.exit.getInterpolation((ms/140f).coerceIn(0f,1f)),
-                    MotionSpec.enter.getInterpolation((ms/300f).coerceIn(0f,1f)))}
+                val rows=FloatArray(v.rows.size){i->MotionSpec.enter.getInterpolation(((ms-150f-45f*i)/Motion.STANDARD.toFloat()).coerceIn(0f,1f))}
+                v.pose(t,MotionSpec.enter.getInterpolation((ms/Motion.STANDARD.toFloat()).coerceIn(0f,1f)),rows,MotionSpec.exit.getInterpolation((ms/Motion.FAST.toFloat()).coerceIn(0f,1f)),
+                    MotionSpec.enter.getInterpolation((ms/Motion.STANDARD.toFloat()).coerceIn(0f,1f)))}
             start()}
     }
 
@@ -46,15 +46,15 @@ internal class AddMenu(private val a:MainActivity){
         fun done(){(v.parent as? ViewGroup)?.removeView(v);a.nativeNavigation?.let{if(it.visibility==View.INVISIBLE&&a.shelf==null&&a.auto==null)it.visibility=View.VISIBLE}}
         if(reduced){v.pose(0f,0f,FloatArray(v.rows.size),1f,0f);done();then?.invoke();return}
         // what was chosen starts while the menu is still going back (a picker or a sheet comes over it)
-        then?.let{go->a.root.postDelayed({go()},170)}
+        then?.let{go->a.root.postDelayed({go()},(Motion.STANDARD*.42f).toLong())}
         // from wherever the opening had got to
         val t0=v.t;val dim0=v.dim;val rows0=v.rowsShown.copyOf();val bar0=v.barGone;val cross0=v.cross
-        clock=ValueAnimator.ofFloat(0f,400f).apply{duration=Motion.EMPHASIS;interpolator=LinearInterpolator()
+        clock=ValueAnimator.ofFloat(0f,Motion.STANDARD.toFloat()).apply{duration=Motion.STANDARD;interpolator=LinearInterpolator()
             addUpdateListener{val ms=it.animatedValue as Float
-                val out=MotionSpec.exit.getInterpolation((ms/140f).coerceIn(0f,1f))
-                val back=MotionSpec.move.getInterpolation(((ms-40f)/340f).coerceIn(0f,1f))
-                val bar=MotionSpec.enter.getInterpolation(((ms-200f)/180f).coerceIn(0f,1f))
-                v.pose(t0*(1f-back),dim0*(1f-back),FloatArray(rows0.size){i->rows0[i]*(1f-out)},bar0*(1f-bar),cross0*(1f-MotionSpec.move.getInterpolation((ms/300f).coerceIn(0f,1f))))}
+                val out=MotionSpec.exit.getInterpolation((ms/(.35f*Motion.STANDARD.toFloat())).coerceIn(0f,1f))
+                val back=MotionSpec.move.getInterpolation(((ms-.1f*Motion.STANDARD.toFloat())/(.85f*Motion.STANDARD.toFloat())).coerceIn(0f,1f))
+                val bar=MotionSpec.enter.getInterpolation(((ms-.5f*Motion.STANDARD.toFloat())/(.45f*Motion.STANDARD.toFloat())).coerceIn(0f,1f))
+                v.pose(t0*(1f-back),dim0*(1f-back),FloatArray(rows0.size){i->rows0[i]*(1f-out)},bar0*(1f-bar),cross0*(1f-MotionSpec.move.getInterpolation((ms/(.75f*Motion.STANDARD.toFloat())).coerceIn(0f,1f))))}
             addListener(object:android.animation.AnimatorListenerAdapter(){override fun onAnimationEnd(x:android.animation.Animator){done()}})
             start()}
     }

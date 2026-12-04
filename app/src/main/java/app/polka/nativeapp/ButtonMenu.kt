@@ -196,6 +196,6 @@ internal class ButtonMenu(private val a:MainActivity,private val anchor:View,pri
         /** The drop over the button when it lands, and the button swallowing it. */
         const val SWALLOWED=1.22f
         /** Closing, from the tap to the drop on the button (ms). */
-        const val LANDS=190L
+        const val LANDS=Motion.STANDARD
     }
 }
