@@ -232,8 +232,9 @@ class BookDetailSheet(private val a:MainActivity,private val book:JSONObject,pri
  private fun setupFlight(){val src=cover(source);originCover=src;if(reduced()||src==null||!src.isAttachedToWindow||src.width<=0)return;from=rect(src);to=rect(heroCover).apply{offset(0f,-panel.translationY)};if(from.bottom<0||from.top>height||closing&&(to.bottom<0||to.top>height))return;base=maxOf(from.width(),to.width());val done=Library.status(a.books.firstOrNull{it.str("id")==book.str("id")}?:book)=="done"
   // the check follows the book's status as it is NOW (it may have been changed in the sheet): the grid's cover takes it too, so the
   // cover that lands has what the rebuilt grid will have, and nothing pops on or off afterwards
-  src.readMark=done;a.freshRead.remove(book.str("id"))
-  val v=CoverView(a,book,a.cover(book)).apply{readMark=done};flight=v;addView(v,LayoutParams(base.toInt(),(base*1.5f).toInt()));v.measure(MeasureSpec.makeMeasureSpec(base.toInt(),MeasureSpec.EXACTLY),MeasureSpec.makeMeasureSpec((base*1.5f).toInt(),MeasureSpec.EXACTLY));v.layout(0,0,v.measuredWidth,v.measuredHeight);v.pivotX=0f;v.pivotY=0f;src.visibility=View.INVISIBLE;heroCover.visibility=View.INVISIBLE}
+  // (a book only now marked read gets its check in the grid itself, as its bar melts away: the cover lands without it)
+  val shown=done&&book.str("id") !in a.freshRead;src.readMark=shown
+  val v=CoverView(a,book,a.cover(book)).apply{readMark=shown};flight=v;addView(v,LayoutParams(base.toInt(),(base*1.5f).toInt()));v.measure(MeasureSpec.makeMeasureSpec(base.toInt(),MeasureSpec.EXACTLY),MeasureSpec.makeMeasureSpec((base*1.5f).toInt(),MeasureSpec.EXACTLY));v.layout(0,0,v.measuredWidth,v.measuredHeight);v.pivotX=0f;v.pivotY=0f;src.visibility=View.INVISIBLE;heroCover.visibility=View.INVISIBLE}
  // Exactly the same positional progress drives the cover and its attached light.
  // Broader landing window + cubic easing avoids concentrating brightness into a few frames.
  // No second timer: pausing/reversing the gesture preserves the identical light state.

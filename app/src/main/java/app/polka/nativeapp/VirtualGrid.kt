@@ -26,7 +26,16 @@ class VirtualGrid(context:Context,private val count:Int,private val columns:Int,
     internal fun cancelChildTouch(){val now=android.os.SystemClock.uptimeMillis();val e=MotionEvent.obtain(now,now,MotionEvent.ACTION_CANCEL,0f,0f,0);super.dispatchTouchEvent(e);e.recycle()}
     override fun onInterceptTouchEvent(e:MotionEvent):Boolean=reorder?.intercept(e)?:false
     override fun onTouchEvent(e:MotionEvent):Boolean=if(reorder?.touch(e)==true)true else super.onTouchEvent(e)
-    private fun geometry(width:Int){measuredWidthKey=width;cellWidth=((width-gap*(columns-1))/columns).coerceAtLeast(1);val rows=(count+columns-1)/columns;sizes=IntArray(rows){rowHeight(it,cellWidth)};offsets=IntArray(rows);for(i in 1 until rows)offsets[i]=offsets[i-1]+sizes[i-1]+rowGap}
+    /** Rows being folded shorter, by how much (a bar leaving a cell). */
+    private val shrink=HashMap<Int,Int>()
+    /** Measure the rows again (their heights as [rowHeight] gives them now). */
+    internal fun regeometry(){measuredWidthKey=-1;requestLayout()}
+    /** Row [row] gets [by] shorter over [ms]: what is below it slides up with it; [done] runs just before the new height is the row's own. */
+    internal fun collapse(row:Int,by:Int,delay:Long,ms:Long,done:()->Unit){
+        android.animation.ValueAnimator.ofFloat(0f,1f).apply{startDelay=delay;duration=ms;interpolator=MotionSpec.enter
+            addUpdateListener{shrink[row]=(by*(it.animatedValue as Float)).toInt();regeometry()}
+            addListener(object:android.animation.AnimatorListenerAdapter(){override fun onAnimationEnd(x:android.animation.Animator){done();shrink.remove(row);regeometry()}});start()}}
+    private fun geometry(width:Int){measuredWidthKey=width;cellWidth=((width-gap*(columns-1))/columns).coerceAtLeast(1);val rows=(count+columns-1)/columns;sizes=IntArray(rows){(rowHeight(it,cellWidth)-(shrink[it]?:0)).coerceAtLeast(0)};offsets=IntArray(rows);for(i in 1 until rows)offsets[i]=offsets[i-1]+sizes[i-1]+rowGap}
     private fun measureCells(){live.forEach{(i,v)->v.measure(MeasureSpec.makeMeasureSpec(cellWidth,MeasureSpec.EXACTLY),MeasureSpec.makeMeasureSpec(sizes[i/columns],MeasureSpec.AT_MOST))}}
     override fun onMeasure(ws:Int,hs:Int){val width=MeasureSpec.getSize(ws);if(measuredWidthKey!=width)geometry(width);setMeasuredDimension(width,if(sizes.isEmpty())0 else offsets.last()+sizes.last());if(live.isEmpty()&&count>0)materialize(0,minOf(sizes.lastIndex,2));measureCells()}
     override fun onLayout(changed:Boolean,l:Int,t:Int,r:Int,b:Int){sync();place()}
