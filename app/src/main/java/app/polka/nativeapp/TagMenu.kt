@@ -13,18 +13,18 @@ import kotlin.math.*
  * [BarMenu]): the tag itself stretches into the menu with a little spring, its own words blur away and the rows come out
  * of a blur. Closing runs it all back into the tag. No sheet opens. [build] gives the rows; it gets this menu to close it.
  */
-internal class TagMenu(private val a:MainActivity,private val host:FrameLayout,private val tag:View,private val build:(TagMenu)->View):MenuClosable{
+internal class TagMenu(private val a:MainActivity,private val host:FrameLayout,private val anchor:View,private val build:(TagMenu)->View):MenuClosable{
     private var view:MenuView?=null
     private var clock:ValueAnimator?=null
     private var closing=false
     private val reduced get()=a.reducedMotion
 
     fun open(){
-        if(tag.width==0||!tag.isShown)return
+        if(anchor.width==0||!anchor.isShown)return
         a.buttonMenu?.close();a.buttonMenu=this
         val v=MenuView();view=v
         host.addView(v,FrameLayout.LayoutParams(-1,-1))
-        tag.visibility=View.INVISIBLE
+        anchor.visibility=View.INVISIBLE
         if(reduced){v.pose(1f,1f,1f);return}
         val spring=Motion.expand;val total=max(spring.duration,620L)
         clock=ValueAnimator.ofFloat(0f,total.toFloat()).apply{duration=total;interpolator=LinearInterpolator()
@@ -39,7 +39,7 @@ internal class TagMenu(private val a:MainActivity,private val host:FrameLayout,p
         if(a.buttonMenu===this)a.buttonMenu=null
         val v=view?:run{then?.invoke();return}
         clock?.cancel()
-        fun done(){(v.parent as? ViewGroup)?.removeView(v);tag.visibility=View.VISIBLE;then?.invoke()}
+        fun done(){(v.parent as? ViewGroup)?.removeView(v);anchor.visibility=View.VISIBLE;then?.invoke()}
         if(reduced){done();return}
         val t0=v.t;val rows0=v.rowsShown;val out0=v.outShown
         var fresh=false
@@ -68,9 +68,9 @@ internal class TagMenu(private val a:MainActivity,private val host:FrameLayout,p
         init{
             setWillNotDraw(false);clipChildren=false;isClickable=true
             outlineProvider=null;elevation=a.d(48).toFloat()
-            val at=IntArray(2);val me=IntArray(2);host.getLocationOnScreen(me);tag.getLocationOnScreen(at)
+            val at=IntArray(2);val me=IntArray(2);host.getLocationOnScreen(me);anchor.getLocationOnScreen(at)
             val tl=(at[0]-me[0]).toFloat();val tt=(at[1]-me[1]).toFloat()
-            from=RectF(tl,tt,tl+tag.width,tt+tag.height)
+            from=RectF(tl,tt,tl+anchor.width,tt+anchor.height)
             // the menu keeps the tag's left edge, as wide as its rows need, and stays inside the sheet
             val gap=a.d(16);val w=min(host.width-2*gap,a.d(280))
             val left=tl.coerceIn(gap.toFloat(),(host.width-gap-w).toFloat().coerceAtLeast(gap.toFloat()))
@@ -84,14 +84,14 @@ internal class TagMenu(private val a:MainActivity,private val host:FrameLayout,p
             rowsBox.addView(scroll,LayoutParams(w,h))
             addView(rowsBox,LayoutParams(w,h).apply{leftMargin=left.toInt();topMargin=tt.toInt()})
             snapshot.importantForAccessibility=IMPORTANT_FOR_ACCESSIBILITY_NO
-            addView(snapshot,LayoutParams(tag.width,tag.height).apply{leftMargin=tl.toInt();topMargin=tt.toInt()})
+            addView(snapshot,LayoutParams(anchor.width,anchor.height).apply{leftMargin=tl.toInt();topMargin=tt.toInt()})
             retake()
             rowsBox.alpha=0f
         }
 
         /** The tag as it is now, without its ground (the menu draws that). */
-        fun retake(){runCatching{Bitmap.createBitmap(tag.width,tag.height,Bitmap.Config.ARGB_8888)}.getOrNull()?.let{bmp->
-            val bg=tag.background;tag.background=null;tag.draw(Canvas(bmp));tag.background=bg;snapshot.setImageBitmap(bmp)}}
+        fun retake(){runCatching{Bitmap.createBitmap(anchor.width,anchor.height,Bitmap.Config.ARGB_8888)}.getOrNull()?.let{bmp->
+            val bg=anchor.background;anchor.background=null;anchor.draw(Canvas(bmp));anchor.background=bg;snapshot.setImageBitmap(bmp)}}
 
         private fun blur(v:View,r:Float){if(android.os.Build.VERSION.SDK_INT<31)return
             v.setRenderEffect(if(r<.5f)null else RenderEffect.createBlurEffect(r,r,Shader.TileMode.DECAL))}
@@ -116,6 +116,6 @@ internal class TagMenu(private val a:MainActivity,private val host:FrameLayout,p
 
         // a tap off the menu closes it
         override fun onTouchEvent(e:MotionEvent):Boolean{if(e.actionMasked==MotionEvent.ACTION_UP&&!current().contains(e.x,e.y))close();return true}
-        override fun onDetachedFromWindow(){if(view===this){clock?.cancel();tag.visibility=View.VISIBLE;if(a.buttonMenu===this@TagMenu)a.buttonMenu=null};super.onDetachedFromWindow()}
+        override fun onDetachedFromWindow(){if(view===this){clock?.cancel();anchor.visibility=View.VISIBLE;if(a.buttonMenu===this@TagMenu)a.buttonMenu=null};super.onDetachedFromWindow()}
     }
 }
