@@ -12,6 +12,7 @@ import android.widget.EditText
 import android.widget.FrameLayout
 import android.widget.HorizontalScrollView
 import android.widget.LinearLayout
+import android.widget.ScrollView
 
 /**
  * A quote's note written in place. Opened from a quote's card, that card itself is rebuilt where it stands: its buttons
