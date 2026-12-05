@@ -75,6 +75,9 @@ private fun MainActivity.wideSheet()=resources.configuration.let { it.screenWidt
 class PolkaSheetBuilder(private val a:MainActivity) {
     private var tall=false
     fun setTall(value:Boolean)=apply{tall=value}
+    /** Whether a text field in the sheet takes the focus and raises the keyboard as the sheet opens (default); off for a search above a list. */
+    private var autoKeyboard=true
+    fun setAutoKeyboard(on:Boolean)=apply{autoKeyboard=on}
     /** No title row and no close button: the content is the whole sheet (it still closes by swipe or a tap outside). */
     private var title=""; private var message=""; private var view:View?=null; private var cancel=true
     private var items:Array<out CharSequence>?=null; private var onItem:((DialogInterface,Int)->Unit)?=null
@@ -109,7 +112,8 @@ class PolkaSheetBuilder(private val a:MainActivity) {
         fun fields(v:View):List<EditText> = if(v is EditText)listOf(v) else if(v is ViewGroup)(0 until v.childCount).flatMap{fields(v.getChildAt(it))} else emptyList()
         w.clearFlags(WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or WindowManager.LayoutParams.FLAG_ALT_FOCUSABLE_IM)
         val inputs=fields(w.decorView).filter{it.visibility==View.VISIBLE}
-        if(inputs.isEmpty()) return
+        // a search field in a list (the filters) waits for a tap: the list is the point of the sheet
+        if(inputs.isEmpty()||!autoKeyboard) return
         w.setSoftInputMode(w.attributes.softInputMode or WindowManager.LayoutParams.SOFT_INPUT_STATE_VISIBLE)
         // Long forms (several fields) should not grab the keyboard before the person picks a field.
         if(inputs.size>2) return

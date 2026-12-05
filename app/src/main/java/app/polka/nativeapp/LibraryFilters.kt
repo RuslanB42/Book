@@ -81,7 +81,8 @@ internal object LibraryFilters {
             c.addView(IconView(a,"chevdown",a.muted),LinearLayout.LayoutParams(a.d(16),a.d(16)).apply{marginStart=a.d(4)})
             c.contentDescription=title(g)
         }else{
-            c.setPadding(a.d(15),0,0,0);c.background=android.graphics.drawable.InsetDrawable(a.shape(a.fg,Radius.R20),0,a.d(6),0,a.d(6))
+            // the padding after the ground: a background with insets sets the view's own padding to them
+            c.background=android.graphics.drawable.InsetDrawable(a.shape(a.fg,Radius.R20),0,a.d(6),0,a.d(6));c.setPadding(a.d(15),0,0,0)
             val words=on.map{short(g,it)}.sortedBy{it.lowercase()}.joinToString(", ")
             c.addView(a.text(words,Type.TEXT,a.bg).apply{typeface=PolkaFonts.sans(500);maxLines=1;ellipsize=android.text.TextUtils.TruncateAt.END;maxWidth=a.d(190)})
             // the cross takes its own touch: it lets the chip go; the rest of the chip opens its list
@@ -119,7 +120,7 @@ internal class FilterSheet(private val a:MainActivity,private val g:String){
         fill(list,host,"",long)
         val foot=a.column().apply{setPadding(a.d(20),a.d(10),a.d(20),a.d(16));addView(button,LinearLayout.LayoutParams(-1,-2))}
         count()
-        sheet=a.dialog().setTitle(LibraryFilters.title(g)).setView(box).setTall(long).setFooter(foot)
+        sheet=a.dialog().setTitle(LibraryFilters.title(g)).setView(box).setTall(long).setAutoKeyboard(false).setFooter(foot)
             .setHeaderAction("Сбросить"){picked.clear();ticks.values.forEach{it.on=false};count()}.show()
     }
 
