@@ -28,6 +28,11 @@ internal class NoteFocus(private val a:MainActivity,private val fragment:String,
         // a tap on the blurred page puts the note away (kept, as everywhere a note is written)
         override fun onTouchEvent(e:MotionEvent):Boolean{if(e.actionMasked==MotionEvent.ACTION_UP)finish();return true}}
     private val card=a.column()
+    /** The note's own part (field, photos, «Готово»): it grows out of the card, blurred at first. */
+    private val extra=a.column()
+    /** The card as it stood in the list: it blurs away while the card rebuilds around the note. */
+    private var ghost:android.widget.ImageView?=null
+    private var extraH=0
     private lateinit var input:EditText
     private val photos=savedPhotos.map{NotePhotos.Photo(it,null)}.toMutableList()
     private val strip=a.line().apply{clipChildren=false;clipToPadding=false}
@@ -52,6 +57,10 @@ internal class NoteFocus(private val a:MainActivity,private val fragment:String,
         if(src!=null){src.getLocationInWindow(at);lp.leftMargin=at[0]-base[0];lp.width=src.width;lp.rightMargin=0;fromY=(at[1]-base[1]-top).toFloat()}
         else fromY=a.d(48).toFloat()
         layer.addView(card,lp)
+        if(src!=null)try{val bmp=android.graphics.Bitmap.createBitmap(src.width,src.height,android.graphics.Bitmap.Config.ARGB_8888);src.draw(android.graphics.Canvas(bmp))
+            ghost=android.widget.ImageView(a).apply{setImageBitmap(bmp);isClickable=false}
+            layer.addView(ghost,FrameLayout.LayoutParams(src.width,src.height,Gravity.TOP).apply{leftMargin=lp.leftMargin;topMargin=top})}catch(_:Throwable){}
+        val cardW=(src?.width?:(a.root.width-2*side));extra.measure(View.MeasureSpec.makeMeasureSpec(cardW-a.d(32),View.MeasureSpec.EXACTLY),View.MeasureSpec.makeMeasureSpec(0,View.MeasureSpec.UNSPECIFIED));extraH=extra.measuredHeight
         for(i in 0 until a.root.childCount)a.root.getChildAt(i).let{if(it.visibility==View.VISIBLE)behind.add(it)}
         a.root.addView(layer,FrameLayout.LayoutParams(-1,-1))
         a.noteFocus=this
@@ -83,15 +92,16 @@ internal class NoteFocus(private val a:MainActivity,private val fragment:String,
             inputType=android.text.InputType.TYPE_CLASS_TEXT or android.text.InputType.TYPE_TEXT_FLAG_CAP_SENTENCES or android.text.InputType.TYPE_TEXT_FLAG_MULTI_LINE
             if(Build.VERSION.SDK_INT>=29){textCursorDrawable=android.graphics.drawable.GradientDrawable().apply{setColor(a.fg);setSize(a.d(2),a.d(20))};highlightColor=Ui.alpha(a.fg,0x33)}
             setSelection(text.length)}
-        card.addView(input,LinearLayout.LayoutParams(-1,-2).apply{topMargin=a.d(12)})
+        extra.addView(input,LinearLayout.LayoutParams(-1,-2).apply{topMargin=a.d(12)})
         stripScroll=HorizontalScrollView(a).apply{isHorizontalScrollBarEnabled=false;overScrollMode=View.OVER_SCROLL_NEVER;clipToPadding=false;addView(strip)}
-        card.addView(stripScroll,LinearLayout.LayoutParams(-1,-2).apply{topMargin=a.d(8)})
+        extra.addView(stripScroll,LinearLayout.LayoutParams(-1,-2).apply{topMargin=a.d(8)})
         fillStrip()
-        card.addView(View(a).apply{setBackgroundColor(Ui.line(light))},LinearLayout.LayoutParams(-1,1).apply{topMargin=a.d(12)})
+        extra.addView(View(a).apply{setBackgroundColor(Ui.line(light))},LinearLayout.LayoutParams(-1,1).apply{topMargin=a.d(12)})
         val foot=a.line().apply{gravity=Gravity.CENTER_VERTICAL or Gravity.END;setPadding(0,a.d(10),0,a.d(2))}
         foot.addView(a.text("Готово",Type.TEXT,a.bg,true).apply{gravity=Gravity.CENTER;setPadding(a.d(18),0,a.d(18),0);background=a.shape(a.fg,Radius.R20);isClickable=true;isFocusable=true;a.press(this)
             setOnClickListener{finish()}},LinearLayout.LayoutParams(-2,a.d(38)))
-        card.addView(foot,LinearLayout.LayoutParams(-1,-2))
+        extra.addView(foot,LinearLayout.LayoutParams(-1,-2))
+        card.addView(extra,LinearLayout.LayoutParams(-1,0))
     }
 
     /** The note's photos: small squares with a cross, «Фото» last (to add one). */
@@ -130,8 +140,12 @@ internal class NoteFocus(private val a:MainActivity,private val fragment:String,
         layer.setBackgroundColor(Ui.scrim(light,c))
         card.translationY=fromY*(1f-k)
         // the note's own part (the field, the photos, «Готово») opens under the quote as the card lifts
-        val inner=((k-.35f)/.65f).coerceIn(0f,1f)
-        for(i in 2 until card.childCount)card.getChildAt(i).alpha=inner
+        val inner=((k-.2f)/.8f).coerceIn(0f,1f)
+        extra.alpha=inner
+        (extra.layoutParams as LinearLayout.LayoutParams).let{val h=if(k>=1f)-2 else (extraH*k.coerceIn(0f,1f)).toInt();if(it.height!=h){it.height=h;extra.layoutParams=it}}
+        ghost?.let{g->val gone=(k/.55f).coerceIn(0f,1f);g.alpha=1f-gone;g.translationY=card.translationY;g.visibility=if(gone>=1f)View.INVISIBLE else View.VISIBLE
+            if(Build.VERSION.SDK_INT>=31){val gr=a.d(10)*gone;g.setRenderEffect(if(gr<.5f)null else RenderEffect.createBlurEffect(gr,gr,Shader.TileMode.CLAMP))}}
+        if(Build.VERSION.SDK_INT>=31){val er=a.d(10)*(1f-inner);extra.setRenderEffect(if(er<.5f)null else RenderEffect.createBlurEffect(er,er,Shader.TileMode.CLAMP))}
         if(source==null)card.alpha=c
         if(Build.VERSION.SDK_INT>=31){val r=a.d(18)*c
             behind.forEach{it.setRenderEffect(if(r<.5f)null else RenderEffect.createBlurEffect(r,r,Shader.TileMode.CLAMP))}}}
