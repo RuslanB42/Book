@@ -81,6 +81,8 @@ internal class PageReader(private val a:MainActivity,override val book:JSONObjec
     private var chrome=true
     private var paged:PagedView?=null;private var ribbon:RibbonView?=null
     private val loading=HashSet<String>()
+    /** Everyone waiting for a page being drawn (the three backdrop cards show the same one). */
+    private val waiting=HashMap<String,MutableList<()->Unit>>()
     // the look: the backdrop round the page and how the page is fitted
     private val bgKey get()=a.prefs.str("comicBg","black")
     private fun bgColor()=ReaderTint.comic(bgKey).page
@@ -167,7 +169,8 @@ internal class PageReader(private val a:MainActivity,override val book:JSONObjec
     private fun key(i:Int,w:Int)="$i:$w"
     /** The page at [width] px, from the cache or loaded in the background ([ready] runs on the main thread). */
     fun bitmap(i:Int,width:Int,ready:()->Unit):Bitmap?{val k=key(i,width);cache.get(k)?.let{return it}
-        if(loading.add(k))io.execute{val b=try{source.render(i,width)}catch(_:Throwable){null};root.post{loading.remove(k);if(b!=null){cache.put(k,b);ready()}}};return null}
+        waiting.getOrPut(k){mutableListOf()}.let{if(it.size<12)it.add(ready)}
+        if(loading.add(k))io.execute{val b=try{source.render(i,width)}catch(_:Throwable){null};root.post{loading.remove(k);val w=waiting.remove(k);if(b!=null){cache.put(k,b);w?.forEach{it()}}}};return null}
     private fun go(i:Int,animate:Boolean=true){val t=i.coerceIn(0,n-1);if(t==page&&paged?.settled!=false)return;page=t;paged?.show(t,animate);ribbon?.scrollTo(t);paint();save(false);auto?.pageShown()}
     private fun paint(){pageLabel.text="Страница ${page+1}";val left=n-1-page;leftLabel.text=if(left>0)"ещё $left стр" else "последняя"
         markIcon?.let{it.isSelected=page in marks();it.invalidate()}
@@ -317,7 +320,7 @@ internal class PageReader(private val a:MainActivity,override val book:JSONObjec
         val refreshers=mutableListOf<()->Unit>();val kit=PanelKit(a,refreshers)
         val box=a.column().apply{clipChildren=false;clipToPadding=false}
         val backdrops=listOf("black" to "Чёрный","graphite" to "Графит","white" to "Белый").map{(k,l)->ReaderTint.comic(k).let{t->Triple(k,l,t.page to t.ink)}}
-        box.addView(kit.colourCards(backdrops,false,{bgKey},picture={ready->bitmap(page,a.d(48),ready)}){k->root.crossfadeColours(a){a.prefs.put("comicBg",k);a.savePreferences();applyLook();panel.rebuild(settingsPage())}},LinearLayout.LayoutParams(-1,a.d(72)))
+        box.addView(kit.colourCards(backdrops,false,{bgKey},picture={ready->bitmap(page,a.d(72),ready)}){k->root.crossfadeColours(a){a.prefs.put("comicBg",k);a.savePreferences();applyLook();panel.rebuild(settingsPage())}},LinearLayout.LayoutParams(-1,a.d(112)))
         box.addView(kit.brightness{applyBrightness(dialog.window)},LinearLayout.LayoutParams(-1,a.d(48)).apply{topMargin=a.d(16)})
         val turns=listOf(Triple("curl","curl","Листание"),Triple("slide","slide","Сдвиг"),Triple("cover","cover","Наложение"),Triple("none","none","Без анимации"),Triple("ribbon","scroll","Лента"))
         fun currentTurn()=if(mode=="ribbon")"ribbon" else turnStyle

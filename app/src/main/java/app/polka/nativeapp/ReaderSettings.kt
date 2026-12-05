@@ -193,14 +193,15 @@ internal class ThemeCard(private val a:MainActivity,private val bg:Int,private v
         p.style=Paint.Style.STROKE;p.strokeWidth=d;p.color=Ui.outline(Color.red(bg)>128);c.drawRoundRect(d/2,d/2,w-d/2,h-d/2,rad,rad,p)
         if(k>0f){p.strokeWidth=2*d;p.color=ink;p.alpha=(255*k).toInt();val o=d;c.drawRoundRect(o,o,w-o,h-o,rad-o,rad-o,p);p.alpha=255}
         p.style=Paint.Style.FILL;p.color=ink;p.textAlign=Paint.Align.CENTER
-        p.textSize=Type.H2*sd;p.typeface=PolkaFonts.reader(a,"literata");p.isFakeBoldText=true;val big=if(glyph)-p.ascent() else 30*d
+        p.textSize=Type.H2*sd;p.typeface=PolkaFonts.reader(a,"literata");p.isFakeBoldText=true;val big=if(glyph)-p.ascent() else 56*d
         val small=Paint(p).apply{textSize=Type.CAPTION*sd;typeface=PolkaFonts.sans(500);isFakeBoldText=false;alpha=204}
         val total=big+5*d+(-small.ascent());val top=(h-total)/2
         // «Аа» for a theme of the text; for the comics' backdrop the page being read, small, lying on it
         if(glyph)c.drawText("Аа",w/2,top+big,p)
         else{val b=picture?.invoke{invalidate()};val pw=if(b!=null&&b.height>0)big*b.width/b.height else big*2/3;val r=RectF(w/2-pw/2,top,w/2+pw/2,top+big)
-            if(b!=null){c.save();c.clipPath(Path().apply{addRoundRect(r,2*d,2*d,Path.Direction.CW)});c.drawBitmap(b,null,r,shot);c.restore()}
-            else{p.alpha=90;c.drawRoundRect(r,2*d,2*d,p);p.alpha=255}}
+            if(b!=null){c.save();c.clipPath(Path().apply{addRoundRect(r,3*d,3*d,Path.Direction.CW)});c.drawBitmap(b,null,r,shot);c.restore()
+                p.style=Paint.Style.STROKE;p.strokeWidth=d;p.color=ink;p.alpha=50;c.drawRoundRect(r,3*d,3*d,p);p.style=Paint.Style.FILL;p.color=ink;p.alpha=255}
+            else{p.alpha=90;c.drawRoundRect(r,3*d,3*d,p);p.alpha=255}}
         c.drawText(name,w/2,top+big+5*d-small.ascent(),small)}
 }
 
