@@ -31,13 +31,19 @@ internal class NoteFocus(private val a:MainActivity,private val fragment:String,
     /** The note's own part (field, photos, «Готово»): it grows out of the card. */
     private val extra=a.column()
     /** The quote's own card in its list, if it was opened from there: it is rebuilt where it stands. */
-    private val host=(source as? LinearLayout)?.takeIf{it.isAttachedToWindow&&it.width>0}
+    private val host=(source as? LinearLayout)?.takeIf{it.isAttachedToWindow&&it.width>0&&it.childCount>=4&&it.getChildAt(it.childCount-1) is LinearLayout}
     private lateinit var input:EditText
     private val photos=savedPhotos.map{NotePhotos.Photo(it,null)}.toMutableList()
     private val strip=a.line().apply{clipChildren=false;clipToPadding=false}
     private lateinit var stripScroll:HorizontalScrollView
     private val behind=ArrayList<View>()
     private val olds=ArrayList<View>()
+    /** The card's footer row: the round buttons move into [btnRow] (beside «Готово», which takes their place) and come back. */
+    private val btnRow=a.line()
+    private val btns=ArrayList<Pair<View,android.view.ViewGroup.LayoutParams>>()
+    private var wrap:FrameLayout?=null
+    private val doneBtn=a.text("Готово",Type.TEXT,a.bg,true).apply{gravity=Gravity.CENTER;setPadding(a.d(18),0,a.d(18),0);background=a.shape(a.fg,Radius.R20);isClickable=true;isFocusable=true;a.press(this);setOnClickListener{finish()}}
+    private val keepVisible=android.view.ViewTreeObserver.OnGlobalLayoutListener{ensureVisible()}
     private val oldBox=a.column()
     private var oldH=0
     private var extraH=0
@@ -54,15 +60,21 @@ internal class NoteFocus(private val a:MainActivity,private val fragment:String,
         build()
         val h=host
         if(h!=null){
-            // the card's old lower part (the note, the photos, the buttons) moves into a box that folds away while the note's part unfolds
+            // the note and the photos between the quote and the rule fold away; the field and the photos unfold in their place
             val w=View.MeasureSpec.makeMeasureSpec(h.width-h.paddingLeft-h.paddingRight,View.MeasureSpec.EXACTLY);val any=View.MeasureSpec.makeMeasureSpec(0,View.MeasureSpec.UNSPECIFIED)
-            while(h.childCount>2){val v=h.getChildAt(2);h.removeViewAt(2);olds.add(v);oldBox.addView(v,v.layoutParams)}
+            repeat(h.childCount-4){val v=h.getChildAt(2);h.removeViewAt(2);olds.add(v);oldBox.addView(v,v.layoutParams)}
             oldBox.measure(w,any);oldH=oldBox.measuredHeight
             extra.measure(w,any);extraH=extra.measuredHeight
-            h.addView(oldBox,2,LinearLayout.LayoutParams(-1,oldH));h.addView(extra,LinearLayout.LayoutParams(-1,0))
+            h.addView(oldBox,2,LinearLayout.LayoutParams(-1,oldH));h.addView(extra,3,LinearLayout.LayoutParams(-1,0))
+            // the footer keeps the chapter and the date; «Готово» takes the place of the round buttons
+            val foot=h.getChildAt(h.childCount-1) as LinearLayout
+            while(foot.childCount>1){val v=foot.getChildAt(1);foot.removeViewAt(1);btns.add(v to v.layoutParams);btnRow.addView(v,v.layoutParams)}
+            val box=FrameLayout(a).apply{addView(btnRow,FrameLayout.LayoutParams(-2,-2,Gravity.END or Gravity.CENTER_VERTICAL));addView(doneBtn,FrameLayout.LayoutParams(-2,a.d(38),Gravity.END or Gravity.CENTER_VERTICAL))}
+            foot.addView(box,LinearLayout.LayoutParams(-2,-2));wrap=box
+            doneBtn.alpha=0f;doneBtn.visibility=View.INVISIBLE
             a.noteFocus=this
-            run(true){input.requestFocus();(a.getSystemService(android.content.Context.INPUT_METHOD_SERVICE) as android.view.inputmethod.InputMethodManager).showSoftInput(input,android.view.inputmethod.InputMethodManager.SHOW_IMPLICIT)
-                h.postDelayed({if(a.noteFocus===this&&h.isAttachedToWindow)h.requestRectangleOnScreen(android.graphics.Rect(0,0,h.width,h.height),false)},320)}
+            h.viewTreeObserver.addOnGlobalLayoutListener(keepVisible)
+            focusInput();run(true){}
             return}
         layer.isClickable=true;layer.elevation=a.d(60).toFloat();layer.clipChildren=false
         val side=a.d(16);val top=topInset()+a.d(12)
@@ -72,15 +84,26 @@ internal class NoteFocus(private val a:MainActivity,private val fragment:String,
         for(i in 0 until a.root.childCount)a.root.getChildAt(i).let{if(it.visibility==View.VISIBLE)behind.add(it)}
         a.root.addView(layer,FrameLayout.LayoutParams(-1,-1))
         a.noteFocus=this
-        run(true){input.requestFocus();(a.getSystemService(android.content.Context.INPUT_METHOD_SERVICE) as android.view.inputmethod.InputMethodManager).showSoftInput(input,android.view.inputmethod.InputMethodManager.SHOW_IMPLICIT)}
+        focusInput();run(true){}
     }
+
+    /** The keyboard comes with the card's first frame, not after its motion. */
+    private fun focusInput(){input.post{if(closing)return@post;input.requestFocus();(a.getSystemService(android.content.Context.INPUT_METHOD_SERVICE) as android.view.inputmethod.InputMethodManager).showSoftInput(input,android.view.inputmethod.InputMethodManager.SHOW_IMPLICIT)}}
+
+    /** With the keyboard up, the card is scrolled so that its foot stays above it. */
+    private fun ensureVisible(){val h=host?:return;if(!h.isAttachedToWindow||closing)return
+        val ime=androidx.core.view.ViewCompat.getRootWindowInsets(h)?.getInsets(androidx.core.view.WindowInsetsCompat.Type.ime())?.bottom?:0;if(ime<=0)return
+        val at=IntArray(2);h.getLocationOnScreen(at);val over=at[1]+h.height-(h.rootView.height-ime-a.d(12))
+        var p:View?=h.parent as? View;while(p!=null&&p !is ScrollView)p=p.parent as? View
+        (p as? ScrollView)?.let{if(over>0)it.scrollBy(0,minOf(over,(at[1]-topInset()-a.d(8)).coerceAtLeast(0)))}}
 
     /** Keeps what was written and puts the note away. */
     fun finish(){if(closing)return;closing=true;a.noteFocus=null
         val v=input.text.toString().trim();val changed=v!=saved.trim()||photos.any{it.id==null}||photos.mapNotNull{it.id}!=savedPhotos
         a.releaseTextFocus()
         run(false){a.reader?.imeFollower=null
-            host?.let{h->h.removeView(extra);h.removeView(oldBox);oldBox.removeAllViews();olds.forEach{o->h.addView(o,o.layoutParams)}}
+            host?.let{h->h.viewTreeObserver.removeOnGlobalLayoutListener(keepVisible);h.removeView(extra);h.removeView(oldBox);oldBox.removeAllViews();olds.forEachIndexed{i,o->h.addView(o,2+i,o.layoutParams)}
+                (h.getChildAt(h.childCount-1) as? LinearLayout)?.let{foot->wrap?.let{foot.removeView(it)};btnRow.removeAllViews();btns.forEach{(v,lp)->foot.addView(v,lp)}}}
             if(host==null)(layer.parent as? android.view.ViewGroup)?.removeView(layer)
             if(changed)done(v,photos.toList())}
     }
@@ -106,11 +129,12 @@ internal class NoteFocus(private val a:MainActivity,private val fragment:String,
         stripScroll=HorizontalScrollView(a).apply{isHorizontalScrollBarEnabled=false;overScrollMode=View.OVER_SCROLL_NEVER;clipToPadding=false;addView(strip)}
         extra.addView(stripScroll,LinearLayout.LayoutParams(-1,-2).apply{topMargin=a.d(8)})
         fillStrip()
-        extra.addView(View(a).apply{setBackgroundColor(Ui.line(light))},LinearLayout.LayoutParams(-1,1).apply{topMargin=a.d(12)})
-        val foot=a.line().apply{gravity=Gravity.CENTER_VERTICAL or Gravity.END;setPadding(0,a.d(10),0,a.d(2))}
-        foot.addView(a.text("Готово",Type.TEXT,a.bg,true).apply{gravity=Gravity.CENTER;setPadding(a.d(18),0,a.d(18),0);background=a.shape(a.fg,Radius.R20);isClickable=true;isFocusable=true;a.press(this)
-            setOnClickListener{finish()}},LinearLayout.LayoutParams(-2,a.d(38)))
-        extra.addView(foot,LinearLayout.LayoutParams(-1,-2))
+        // floating (no card to keep): its own rule and footer; in a card the card's own are used
+        if(host==null){
+            extra.addView(View(a).apply{setBackgroundColor(Ui.line(light))},LinearLayout.LayoutParams(-1,1).apply{topMargin=a.d(12)})
+            val foot=a.line().apply{gravity=Gravity.CENTER_VERTICAL or Gravity.END;setPadding(0,a.d(10),0,a.d(2))}
+            foot.addView(doneBtn,LinearLayout.LayoutParams(-2,a.d(38)))
+            extra.addView(foot,LinearLayout.LayoutParams(-1,-2))}
         if(host==null)card.addView(extra,LinearLayout.LayoutParams(-1,-2))
     }
 
@@ -124,13 +148,13 @@ internal class NoteFocus(private val a:MainActivity,private val fragment:String,
                 addView(IconView(a,"x",Color.WHITE),FrameLayout.LayoutParams(a.d(10),a.d(10),Gravity.CENTER))
                 setOnClickListener{photos.remove(p);fillStrip()}},FrameLayout.LayoutParams(a.d(20),a.d(20),Gravity.TOP or Gravity.END).apply{setMargins(0,a.d(4),a.d(4),0)})
             strip.addView(cell,LinearLayout.LayoutParams(size,size).apply{marginEnd=a.d(8)})}
-        if(photos.size<NotePhotos.MAX){val add=a.column().apply{gravity=Gravity.CENTER;isClickable=true;contentDescription="Добавить фото"
-                background=android.graphics.drawable.GradientDrawable().apply{cornerRadius=a.d(Radius.R12).toFloat();setStroke(a.d(1)+a.d(1)/2,Ui.outline(light))};a.press(this)
-                addView(IconView(a,"camera",a.muted),LinearLayout.LayoutParams(a.d(20),a.d(20)))
-                addView(a.text("Фото",Type.CAPTION,a.muted).apply{gravity=Gravity.CENTER;setPadding(0,a.d(4),0,0)})
+        if(photos.size<NotePhotos.MAX){val add=a.line().apply{gravity=Gravity.CENTER;isClickable=true;isFocusable=true;contentDescription="Добавить фото"
+                background=a.shape(Ui.fill(light),Radius.R20);setPadding(a.d(14),0,a.d(16),0);a.press(this)
+                addView(IconView(a,"camera",a.muted),LinearLayout.LayoutParams(a.d(18),a.d(18)))
+                addView(a.text("Фото",Type.SECONDARY,a.muted).apply{typeface=PolkaFonts.sans(500);setPadding(a.d(8),0,0,0)})
                 setOnClickListener{NotePhotos.pick(a,NotePhotos.MAX-photos.size){got->got.take(NotePhotos.MAX-photos.size).forEach{photos.add(NotePhotos.Photo(null,it))};fillStrip()
                     stripScroll.post{stripScroll.fullScroll(View.FOCUS_RIGHT)}}}}
-            strip.addView(add,LinearLayout.LayoutParams(size,size))}}
+            strip.addView(add,LinearLayout.LayoutParams(-2,a.d(38)))}}
 
     /** In ([on]) or out: the page blurs and dims, the card flies between its place in the list and the top; [then] at the end. */
     private fun run(on:Boolean,then:()->Unit){
@@ -156,6 +180,10 @@ internal class NoteFocus(private val a:MainActivity,private val fragment:String,
             oldBox.alpha=1f-gone
             (oldBox.layoutParams as LinearLayout.LayoutParams).let{val hh=if(k<=0f)oldH else (oldH*(1f-c)).toInt();if(it.height!=hh){it.height=hh;oldBox.layoutParams=it}}
             if(Build.VERSION.SDK_INT>=31){val gr=a.d(10)*gone;oldBox.setRenderEffect(if(gr<.5f)null else RenderEffect.createBlurEffect(gr,gr,Shader.TileMode.CLAMP))}
+            // the round buttons blur away and «Готово» comes in their place
+            btnRow.alpha=1f-gone;btnRow.visibility=if(gone>=1f)View.INVISIBLE else View.VISIBLE
+            doneBtn.alpha=inner;doneBtn.visibility=if(inner<=0f)View.INVISIBLE else View.VISIBLE
+            if(Build.VERSION.SDK_INT>=31){val dr=a.d(8)*(1f-inner);doneBtn.setRenderEffect(if(dr<.5f)null else RenderEffect.createBlurEffect(dr,dr,Shader.TileMode.CLAMP));val br=a.d(8)*gone;btnRow.setRenderEffect(if(br<.5f)null else RenderEffect.createBlurEffect(br,br,Shader.TileMode.CLAMP))}
             return}
         layer.setBackgroundColor(Ui.scrim(light,c))
         card.translationY=fromY*(1f-k)
