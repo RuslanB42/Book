@@ -60,10 +60,14 @@ if(thumbColor!=null){ink.color=thumbColor;c.drawRoundRect(pad+cell*index,pad,pad
 }
 fun MainActivity.press(v:View) {
     v.addOnAttachStateChangeListener(object:View.OnAttachStateChangeListener{override fun onViewAttachedToWindow(view:View){};override fun onViewDetachedFromWindow(view:View){v.animate().cancel();v.scaleX=1f;v.scaleY=1f}})
+    var rest=1f
     v.setOnTouchListener { view,e -> view.background?.setHotspot(e.x,e.y);if(reducedMotion)return@setOnTouchListener false
-        // a gentle eased dip under the finger and a soft settle on release (no snap, no bounce)
-        when(e.actionMasked){MotionEvent.ACTION_DOWN->{v.animate().cancel();v.animate().scaleX(.955f).scaleY(.955f).setDuration(Motion.FAST).setInterpolator(MotionSpec.enter).start()}
-            MotionEvent.ACTION_UP,MotionEvent.ACTION_CANCEL->{v.animate().cancel();v.animate().scaleX(1f).scaleY(1f).setDuration(Motion.STANDARD).setInterpolator(MotionSpec.enter).start()}};false }
+        // under the finger the control sinks by a few dp (a small one sinks as far as a big one, so it is seen on a 40 dp button too)
+        // and dims a little; it springs back on release
+        when(e.actionMasked){MotionEvent.ACTION_DOWN->{v.animate().cancel();rest=v.alpha
+                val small=minOf(v.width,v.height).coerceAtLeast(1);val s=(1f-d(6)/small.toFloat()).coerceIn(.88f,.975f)
+                v.animate().scaleX(s).scaleY(s).alpha(if(rest>=.99f&&small<d(140))rest*.72f else rest).setDuration(Motion.FAST).setInterpolator(MotionSpec.enter).start()}
+            MotionEvent.ACTION_UP,MotionEvent.ACTION_CANCEL->{v.animate().cancel();v.animate().scaleX(1f).scaleY(1f).alpha(rest).setDuration(Motion.STANDARD).setInterpolator(android.view.animation.OvershootInterpolator(2f)).start()}};false }
 }
 private fun MainActivity.wideSheet()=resources.configuration.let { it.screenWidthDp>=720 && it.screenHeightDp>=600 }
 
