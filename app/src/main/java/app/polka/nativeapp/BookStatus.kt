@@ -42,11 +42,19 @@ internal object BookShelves {
 /** Approved «Статус и полки»: one sheet for both — the four statuses (the current one ticked) and every shelf with a
  *  box to tick (a book can stand on several), then a new shelf. Each tap is saved at once; the sheet stays open. */
 internal fun MainActivity.statusSheet(book:JSONObject){
-    val id=book.str("id")
-    fun latest()=books.firstOrNull{it.str("id")==id}?:book
     val box=column()
     fun header(s:String,top:Int)=box.addView(text(s,Type.H2,fg,true).apply{setPadding(d(6),0,d(6),0)},LinearLayout.LayoutParams(-1,-2).apply{topMargin=d(top);bottomMargin=d(6)})
     header("Статус",0)
+    statusRows(book,box){}
+    header("Полки",20)
+    shelfRows(book,box)
+    dialog().setView(box).show()
+}
+
+/** The four reading statuses as rows of [box]; [picked] runs once a new one is chosen. */
+internal fun MainActivity.statusRows(book:JSONObject,box:LinearLayout,picked:()->Unit){
+    val id=book.str("id")
+    fun latest()=books.firstOrNull{it.str("id")==id}?:book
     var current=Library.status(latest())
     val ticks=HashMap<String,RadioMark>()
     listOf("reading","want","done","paused").forEach{s->
@@ -56,11 +64,16 @@ internal fun MainActivity.statusSheet(book:JSONObject){
         row.addView(text(BookStatus.name(s),Type.BODY).apply{setPadding(d(14),0,d(8),0)},LinearLayout.LayoutParams(0,-2,1f))
         val tick=RadioMark(this,s==current)
         row.addView(tick,LinearLayout.LayoutParams(d(22),d(22)));ticks[s]=tick
-        row.setOnClickListener{if(s==current)return@setOnClickListener;current=s;ticks.forEach{(k,v)->v.on=k==s}
-            setBookStatus(latest(),s)}
+        row.setOnClickListener{if(s==current){picked();return@setOnClickListener};current=s;ticks.forEach{(k,v)->v.on=k==s}
+            setBookStatus(latest(),s);picked()}
         press(row);box.addView(row.apply{minimumHeight=d(Size.ROW)},LinearLayout.LayoutParams(-1,-2))
     }
-    header("Полки",20)
+}
+
+/** The shelves as ticked rows of [box], the book's own ticked, and «Новая полка» last. */
+internal fun MainActivity.shelfRows(book:JSONObject,box:LinearLayout){
+    val id=book.str("id")
+    fun latest()=books.firstOrNull{it.str("id")==id}?:book
     val list=column();box.addView(list)
     fun names()=(prefs.optJSONArray("shelves")?.strings().orEmpty()+books.flatMap{BookShelves.of(it)}).filter{it.isNotBlank()}.distinct()
     fun fill(){list.removeAllViews()
@@ -81,5 +94,4 @@ internal fun MainActivity.statusSheet(book:JSONObject){
             val b=latest().copyJson();saveBook(BookShelves.put(b,BookShelves.of(b)+real)){fill()}}}
         press(add);list.addView(add.apply{minimumHeight=d(Size.ROW)},LinearLayout.LayoutParams(-1,-2))}
     fill()
-    dialog().setView(box).show()
 }

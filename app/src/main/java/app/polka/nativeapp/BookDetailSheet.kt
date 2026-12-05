@@ -48,9 +48,9 @@ class BookDetailSheet(private val a:MainActivity,private val book:JSONObject,pri
   val title=a.text("",Type.H1,bold=true,serif=true).apply{gravity=Gravity.CENTER;cssLeading(1.15f)};live(title){book.str("title")};main.addView(title)
   a.space(main,8);val author=a.text("",Type.TEXT,a.muted).apply{gravity=Gravity.CENTER};live(author){MainActivity.authors(book).ifBlank{"Автор не указан"}};main.addView(author)
   val series=a.text("",Type.CAPTION,a.muted).apply{gravity=Gravity.CENTER;setPadding(0,a.d(7),0,0)};main.addView(series);updates.add{series.text=book.str("series");series.visibility=if(series.text.isBlank())View.GONE else View.VISIBLE}
-  // approved: the book's shelves are a quiet tag under the author; it opens the same sheet as the status
+  // approved: the book's shelves are a quiet tag under the author; it opens a menu out of itself, like the status
   val shelfTag=a.line().apply{gravity=Gravity.CENTER_VERTICAL;setPadding(a.d(10),0,a.d(11),0);isClickable=true;isFocusable=true;contentDescription="Полки, сменить"
-   background=a.shape(Ui.fill(a.light),Radius.R16);setOnClickListener{a.statusSheet(book)};a.press(this)}
+   background=a.shape(Ui.fill(a.light),Radius.R16);setOnClickListener{TagMenu(a,this@BookDetailSheet,this){_->a.column().also{a.shelfRows(book,it)}}.open()};a.press(this)}
   shelfTag.addView(IconView(a,"shelves",a.muted),LinearLayout.LayoutParams(a.d(16),a.d(16)))
   val shelf=a.text("",Type.SECONDARY).apply{typeface=PolkaFonts.sans(500);setPadding(a.d(7),0,a.d(6),0);maxLines=1;ellipsize=android.text.TextUtils.TruncateAt.END;maxWidth=a.d(150)};live(shelf){BookShelves.of(book).joinToString(", ").ifBlank{"Без полки"}}
   // when the two tags don't fit side by side, the shelves' names give way (with «…»), never the arrow after it
@@ -58,7 +58,7 @@ class BookDetailSheet(private val a:MainActivity,private val book:JSONObject,pri
   shelfTag.addView(IconView(a,"chevdown",a.muted),LinearLayout.LayoutParams(a.d(16),a.d(16)))
   // approved: the reading status is a second tag of the same kind, beside the shelf
   val statusTag=a.line().apply{gravity=Gravity.CENTER_VERTICAL;setPadding(a.d(10),0,a.d(11),0);isClickable=true;isFocusable=true
-   background=a.shape(Ui.fill(a.light),Radius.R16);setOnClickListener{a.statusSheet(book)};a.press(this)}
+   background=a.shape(Ui.fill(a.light),Radius.R16);setOnClickListener{TagMenu(a,this@BookDetailSheet,this){m->a.column().also{a.statusRows(book,it){m.close()}}}.open()};a.press(this)}
   val statusIcon=StatusIcon(a,BookStatus.icon(Library.status(book)),a.muted);statusTag.addView(statusIcon,LinearLayout.LayoutParams(a.d(16),a.d(16)))
   val statusName=a.text("",Type.SECONDARY).apply{typeface=PolkaFonts.sans(500);setPadding(a.d(7),0,a.d(6),0);maxLines=1};live(statusName){BookStatus.name(Library.status(book))};statusTag.addView(statusName)
   statusTag.addView(IconView(a,"chevdown",a.muted),LinearLayout.LayoutParams(a.d(16),a.d(16)))
