@@ -189,49 +189,6 @@ internal class TagMenu(private val a:MainActivity,private val host:FrameLayout,p
             // opaque all the way: the tags' own tint over the sheet turns into the menu's colour, nothing shows through
             fill.color=ColorUtils.blendARGB(start,Ui.menu(light),k);c.drawPath(path,fill)}
 
-        override fun dispatchDraw(c:Canvas){
-                val at=secFrom+(secTo-secFrom)*sw;val half=w/2f
-                tmp.set(at*half,0f,at*half+half,height.toFloat());c.drawRoundRect(tmp,a.d(Radius.R16).toFloat(),a.d(Radius.R16).toFloat(),pill)
-                super.dispatchDraw(c)}
-            fun tint(){for(i in 0..1){val on=if(i==secTo)sw else if(i==secFrom)1f-sw else 0f;tabText[i]?.setTextColor(ColorUtils.blendARGB(a.muted,a.fg,on))};invalidate()}
-        }
-
-        private fun switchTo(i:Int){if(i==secTo||closing)return
-            switching?.cancel()
-            // from wherever a switch under way had got to
-            secFrom=secTo;secTo=i;sw=0f;applySwitch()
-            if(reduced){sw=1f;applySwitch();return}
-            switching=ValueAnimator.ofFloat(0f,1f).apply{duration=Motion.STANDARD;interpolator=MotionSpec.move
-                addUpdateListener{sw=it.animatedValue as Float;applySwitch()};start()}}
-
-        private fun applySwitch(){
-            val from=bodies[secFrom]!!;val to=bodies[secTo]!!
-            if(secFrom==secTo){from.alpha=1f;from.visibility=VISIBLE;blur(from,0f);bodies[1-secTo]?.visibility=GONE}
-            else{val out=(sw/.5f).coerceIn(0f,1f);val inn=((sw-.3f)/.7f).coerceIn(0f,1f)
-                from.visibility=if(sw>=1f)GONE else VISIBLE;to.visibility=VISIBLE
-                from.alpha=1f-out;blur(from,a.d(8)*out);to.alpha=inn;blur(to,a.d(8)*(1f-inn))}
-            header.tint();invalidate()}
-
-        /** [morph]: tags 0 → card 1 (a spring passes 1 a little); [rows]: the rows and tabs out of their blur; [words]: how much of the tags' words is gone. */
-        fun pose(morph:Float,rows:Float,words:Float){
-            t=morph;rowsShown=rows;outShown=words
-            bodyHost.alpha=rows;bodyHost.translationY=a.d(6)*(1f-rows);blur(bodyHost,a.d(8)*(1f-rows))
-            header.alpha=rows;blur(header,a.d(8)*(1f-rows))
-            snapshot.alpha=1f-words.coerceIn(0f,1f);blur(snapshot,a.d(8)*words)
-            invalidate()}
-
-        private fun cardBottom()=menuTop+headH+gapY+(bodyH[secFrom]+(bodyH[secTo]-bodyH[secFrom])*sw)+padB
-        private fun card():RectF{cur.set(menuLeft,menuTop,menuLeft+menuW,cardBottom());return cur}
-        private fun pillAt(from:RectF,k:Float,m:RectF)=RectF(from.left+(m.left-from.left)*k,from.top+(m.top-from.top)*k,from.right+(m.right-from.right)*k,from.bottom+(m.bottom-from.bottom)*k)
-
-        override fun onDraw(c:Canvas){
-            val m=RectF(card());val k=t.coerceIn(0f,1f)
-            val a1=pillAt(lerp(oldA,newA,shift),t,m);val b1=pillAt(lerp(oldB,newB,shift),t,m)
-            val rad=r0+(r1-r0)*k
-            path.rewind();path.addRoundRect(a1,rad,rad,Path.Direction.CW);other.rewind();other.addRoundRect(b1,rad,rad,Path.Direction.CW);path.op(other,Path.Op.UNION)
-            if(k>0f)FloatShade.draw(c,a,RectF(min(a1.left,b1.left),min(a1.top,b1.top),max(a1.right,b1.right),max(a1.bottom,b1.bottom)),rad,light,(255*k).roundToInt(),lift=Lift.OVER,bakeAs=m)
-            fill.color=ColorUtils.blendARGB(Ui.fill(light),Ui.menu(light),k);c.drawPath(path,fill)}
-
         override fun dispatchDraw(c:Canvas){c.save();c.clipPath(path);super.dispatchDraw(c);c.restore()}
 
         // a tap off the card closes it
