@@ -67,7 +67,10 @@ internal class StatisticsScreen(private val a:MainActivity,private val data:JSON
     private val live get()=!a.reducedMotion
     private val entrance=mutableListOf<View>()
     /** Where the cards go: the part under the switch. */
-    private val section=a.column().apply{clipChildren=false;clipToPadding=false}
+    private var section=a.column().apply{clipChildren=false;clipToPadding=false}
+    /** Holds the cards; while the kind is switched it holds the old part and the new one over each other. */
+    private val swap=FrameLayout(a).apply{clipChildren=false;clipToPadding=false}
+    private var swapAnim:ValueAnimator?=null
     private fun add(card:View){entrance.add(card);section.addView(card,LinearLayout.LayoutParams(-1,-2));space(section,16)}
     /** Small caps label at the top of a widget («СЕРИЯ», «СКОРОСТЬ»…). */
     private fun kicker(s:String)=label(s.uppercase(),Type.CAPTION,Ui.ink2(light),true).apply{letterSpacing=.06f}
@@ -86,7 +89,7 @@ internal class StatisticsScreen(private val a:MainActivity,private val data:JSON
         space(content,16)
         content.addView(PeriodPills(a,listOf("Книги","Комиксы"),if(comics)1 else 0,stretch=true){i->switchTo(if(i==1)ReadingStatistics.COMICS else ReadingStatistics.BOOKS)},LinearLayout.LayoutParams(-1,-2))
         space(content,16)
-        content.addView(section,LinearLayout.LayoutParams(-1,-2))
+        swap.addView(section,FrameLayout.LayoutParams(-1,-2));content.addView(swap,LinearLayout.LayoutParams(-1,-2))
         cards()
         if(!motionOn)return
         // one level in (see Depth): the page comes in from the right over the one it was opened from; it starts after
@@ -103,10 +106,23 @@ internal class StatisticsScreen(private val a:MainActivity,private val data:JSON
     /** Books ⇄ comics: the cards go out, the other kind's come in (within the switch's own time); remembered. */
     private fun switchTo(k:Int){if(k==kind)return;kind=k;a.prefs.put("statsKind",k);a.savePreferences()
         model=ReadingStatistics(data,a.books,kind=k);more=StatsMore(data,a.books,model)
-        if(!live){cards();return}
-        section.animate().cancel()
-        section.animate().alpha(0f).translationY(a.d(8).toFloat()).setDuration(MotionSpec.SWITCH/3).setInterpolator(MotionSpec.exit).withEndAction{cards();section.translationY=a.d(8).toFloat()
-            section.animate().alpha(1f).translationY(0f).setDuration(MotionSpec.SWITCH*2/3).setInterpolator(MotionSpec.enter).start()}.start()}
+        if(!live||swap.width==0){cards();return}
+        // the other kind's cards are built first, beside the old ones, while nothing moves; then the old ones give way
+        // to them and the part finds its new height in the same time, so there is no jump at any point
+        swapAnim?.cancel()
+        val old=section;val next=a.column().apply{clipChildren=false;clipToPadding=false}
+        section=next;cards()
+        next.alpha=0f;next.translationY=a.d(8).toFloat()
+        next.measure(View.MeasureSpec.makeMeasureSpec(swap.width,View.MeasureSpec.EXACTLY),View.MeasureSpec.makeMeasureSpec(0,View.MeasureSpec.UNSPECIFIED))
+        val h0=swap.height;val h1=next.measuredHeight
+        swap.addView(next,FrameLayout.LayoutParams(-1,-2))
+        swapAnim=ValueAnimator.ofFloat(0f,1f).apply{duration=MotionSpec.SWITCH;interpolator=MotionSpec.move
+            addUpdateListener{val f=it.animatedValue as Float
+                old.alpha=1f-(f/.5f).coerceAtMost(1f);next.alpha=((f-.2f)/.8f).coerceIn(0f,1f);next.translationY=a.d(8)*(1f-f)
+                swap.layoutParams=swap.layoutParams.apply{height=(h0+(h1-h0)*f).toInt()}}
+            addListener(object:android.animation.AnimatorListenerAdapter(){override fun onAnimationEnd(x:android.animation.Animator){
+                swap.removeView(old);next.alpha=1f;next.translationY=0f;swap.layoutParams=swap.layoutParams.apply{height=-2}}})
+            start()}}
     // ───────────────────────── glass cards ─────────────────────────
     /** A big light numeral (counts up once when it appears); trailing words are set smaller and grey. */
     /** A count starts while its own card rises, not before (cards rise one after another). */

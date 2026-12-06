@@ -298,7 +298,7 @@ internal class PageReader(private val a:MainActivity,override val book:JSONObjec
                 grid.addView(r,LinearLayout.LayoutParams(-1,-2).apply{bottomMargin=a.d(14)})}}
         var room=panel.room();var tabsHeight=0
         if(marks().isNotEmpty()){
-            val seg=SlidingSegment(a,0,2,Ui.press(a.light),Ui.selected(a.light),Radius.R24)
+            val seg=SlidingSegment(a,0,2,Ui.segTrack(a.light),Ui.segThumb(a.light),Radius.R24)
             fun tint(k:Int){for(i in 0 until seg.childCount)(seg.getChildAt(i) as TextView).setTextColor(if(i==k)a.fg else a.muted)}
             listOf("Все","Закладки").forEachIndexed{k,l->seg.addView(a.text(l,Type.TEXT).apply{gravity=Gravity.CENTER;minHeight=a.d(38);a.press(this);setOnClickListener{seg.choose(k);tint(k);onlyMarks=k==1;fill()}},LinearLayout.LayoutParams(0,-2,1f))}
             tint(0);box.addView(seg,LinearLayout.LayoutParams(-1,-2).apply{bottomMargin=a.d(16)});room-=a.d(38+16);tabsHeight=a.d(38+16)}

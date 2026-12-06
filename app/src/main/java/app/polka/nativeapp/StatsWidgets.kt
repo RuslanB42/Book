@@ -36,29 +36,36 @@ internal class WidgetCardDrawable(private val a:MainActivity,private val radius:
     @Deprecated("Deprecated in Java") override fun getOpacity()=PixelFormat.TRANSLUCENT
 }
 
-/** Three-way pill switch (Неделя / Месяц / Год): the chosen one is a light pill with dark text. */
+/** Pill switch (Неделя / Месяц / Год, Книги / Комиксы): a quiet capsule with a lighter pill that glides under the chosen
+ *  one and the labels change colour with it. The pill is only drawn (moved and stretched by a paint, never by a layout),
+ *  so the glide costs no layout pass. */
 internal class PeriodPills(private val a:MainActivity,labels:List<String>,selected:Int,stretch:Boolean=false,private val onSelect:(Int)->Unit):FrameLayout(a){
-    /** Capsule segmented control: a light capsule glides under the chosen period and the labels change colour with it. */
     private val row=LinearLayout(a).apply{orientation=LinearLayout.HORIZONTAL}
     // stretched (books / comics across the page), the halves share the width and stand a little taller
     private val items=labels.map{s->a.text(s,if(stretch)14f else 13f,a.muted).apply{gravity=Gravity.CENTER;setPadding(a.d(14),a.d(if(stretch)10 else 7),a.d(14),a.d(if(stretch)10 else 7));isClickable=true}}
-    private val thumb=View(a).apply{background=android.graphics.drawable.GradientDrawable().apply{setColor(Ui.selected(a.light));cornerRadius=a.d(21).toFloat()}}
+    private val paint=Paint(Paint.ANTI_ALIAS_FLAG).apply{color=Ui.segThumb(a.light)}
     private var current=selected;private var slide:ValueAnimator?=null
+    private var thumbX=0f;private var thumbW=0f
     private val on get()=a.fg
-    init{setPadding(a.d(3),a.d(3),a.d(3),a.d(3))
-        background=android.graphics.drawable.GradientDrawable().apply{setColor(Ui.pressed(a.light));cornerRadius=a.d(24).toFloat()}
-        addView(thumb,LayoutParams(0,0));addView(row,LayoutParams(if(stretch)-1 else -2,-2))
+    init{setPadding(a.d(3),a.d(3),a.d(3),a.d(3));setWillNotDraw(false)
+        background=android.graphics.drawable.GradientDrawable().apply{setColor(Ui.segTrack(a.light));cornerRadius=a.d(24).toFloat()}
+        addView(row,LayoutParams(if(stretch)-1 else -2,-2))
         items.forEachIndexed{i,t->row.addView(t,if(stretch)LinearLayout.LayoutParams(0,-2,1f) else LinearLayout.LayoutParams(-2,-2));t.setOnClickListener{if(i!=current)select(i)}}
         items.forEachIndexed{i,t->t.setTextColor(if(i==current)on else a.muted);t.typeface=PolkaFonts.sans(400)}}
-    override fun onLayout(changed:Boolean,l:Int,t:Int,r:Int,b:Int){super.onLayout(changed,l,t,r,b);if(slide?.isRunning!=true)place(items[current].left.toFloat(),items[current].width.toFloat())}
-    private fun place(x:Float,w:Float){val lp=thumb.layoutParams;val h=items[0].height;if(lp.width!=w.toInt()||lp.height!=h){lp.width=w.toInt();lp.height=h;thumb.layoutParams=lp}
-        thumb.translationX=x;thumb.translationY=0f}
-    private fun select(i:Int){val from=current;current=i;onSelect(i)
-        val x0=thumb.translationX;val w0=thumb.layoutParams.width.toFloat();val x1=items[i].left.toFloat();val w1=items[i].width.toFloat()
-        if(a.reducedMotion){place(x1,w1);items.forEachIndexed{k,t->t.setTextColor(if(k==i)on else a.muted)};return}
+    override fun onLayout(changed:Boolean,l:Int,t:Int,r:Int,b:Int){super.onLayout(changed,l,t,r,b);if(slide?.isRunning!=true){thumbX=items[current].left.toFloat();thumbW=items[current].width.toFloat()}}
+    override fun dispatchDraw(c:Canvas){
+        // the pill under the labels, inside the capsule's padding, round to its full height
+        val top=row.top.toFloat()+items[0].top;val bottom=row.top.toFloat()+items[0].bottom;val x=row.left+thumbX
+        if(thumbW>0f)c.drawRoundRect(x,top,x+thumbW,bottom,(bottom-top)/2f,(bottom-top)/2f,paint)
+        super.dispatchDraw(c)}
+    private fun select(i:Int){val from=current;current=i
+        // what the choice changes is built first, before the glide starts: nothing then stalls the glide half way
+        onSelect(i)
+        val x0=thumbX;val w0=thumbW;val x1=items[i].left.toFloat();val w1=items[i].width.toFloat()
+        if(a.reducedMotion){thumbX=x1;thumbW=w1;invalidate();items.forEachIndexed{k,t->t.setTextColor(if(k==i)on else a.muted)};return}
         val ev=android.animation.ArgbEvaluator()
         slide?.cancel();slide=ValueAnimator.ofFloat(0f,1f).apply{duration=MotionSpec.SWITCH;interpolator=MotionSpec.move
-            addUpdateListener{val k=it.animatedValue as Float;place(x0+(x1-x0)*k,w0+(w1-w0)*k)
+            addUpdateListener{val k=it.animatedValue as Float;thumbX=x0+(x1-x0)*k;thumbW=w0+(w1-w0)*k;invalidate()
                 items[from].setTextColor(ev.evaluate(k,on,a.muted) as Int);items[i].setTextColor(ev.evaluate(k,a.muted,on) as Int)};start()}}
 }
 

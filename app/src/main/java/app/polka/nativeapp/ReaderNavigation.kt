@@ -33,7 +33,7 @@ internal class ReaderNavigation(private val a:MainActivity,private val r:NativeR
  }
  // Fully round track and thumb, matching the pills used across the app.
  private fun roundTabs(labels:List<String>):LinearLayout{
-  val box=SlidingSegment(a,selected,labels.size,quiet(),Ui.selected(a.light),Radius.R24)
+  val box=SlidingSegment(a,selected,labels.size,Ui.segTrack(a.light),Ui.segThumb(a.light),Radius.R24)
   fun tint(index:Int){for(i in 0 until box.childCount)(box.getChildAt(i) as TextView).apply{isSelected=i==index;setTextColor(if(isSelected)a.fg else a.muted)}}
   labels.forEachIndexed{i,s->box.addView(a.text(s,Type.TEXT).apply{gravity=Gravity.CENTER;minHeight=a.d(38);a.press(this);setOnClickListener{if(i!=selected){box.choose(i);tint(i);switchTo(i)}}},LinearLayout.LayoutParams(0,-2,1f))}
   tint(selected);return box
@@ -80,7 +80,6 @@ internal class ReaderNavigation(private val a:MainActivity,private val r:NativeR
  private val chipViews=mutableListOf<TextView>()
  private val chipAnimators=mutableMapOf<TextView,android.animation.ValueAnimator>()
  private val chipLabels=listOf("Все","Цитаты","Закладки")
- private fun quiet()=Ui.press(a.light)
  private fun notebook(){
   // Filter chips are built once; selecting one only recolours them (no rebuild), and the list below fades in.
   chipViews.clear();val chips=a.line()

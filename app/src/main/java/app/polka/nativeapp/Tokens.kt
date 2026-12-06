@@ -79,6 +79,9 @@ internal object Ui {
     fun selected(l:Boolean)=if(l)Color.WHITE else 0xff48484c.toInt()
     /** An opaque surface under the finger. */
     fun pressed(l:Boolean)=if(l)0xffe6e6e9.toInt() else 0xff38383c.toInt()
+    /** A segmented switch (Книги / Комиксы, Оглавление / Блокнот): a quiet track, a little lighter than the card it lies on, and the chosen part a step above it. */
+    fun segTrack(l:Boolean)=if(l)0x0f000000 else 0x14ffffff
+    fun segThumb(l:Boolean)=if(l)Color.WHITE else 0x26ffffff
     /** A slider's or switch's track when off. */
     fun track(l:Boolean)=if(l)0x29000000 else 0xff3a3a3d.toInt()
     /** A switch's knob, off and on. */
