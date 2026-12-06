@@ -1,6 +1,5 @@
 package app.polka.nativeapp
 
-import android.animation.ValueAnimator
 import android.graphics.*
 import android.graphics.drawable.GradientDrawable
 import android.view.*
@@ -70,7 +69,9 @@ internal class StatisticsScreen(private val a:MainActivity,private val data:JSON
     private var section=a.column().apply{clipChildren=false;clipToPadding=false}
     /** Holds the cards; while the kind is switched it holds the old part and the new one over each other. */
     private val swap=FrameLayout(a).apply{clipChildren=false;clipToPadding=false}
-    private var swapAnim:ValueAnimator?=null
+    /** The streak: the same on both kinds, so it stays where it is when the kind is switched. */
+    private val streakBox=a.column().apply{clipChildren=false;clipToPadding=false}
+    private var swapToken=0
     private fun add(card:View){entrance.add(card);section.addView(card,LinearLayout.LayoutParams(-1,-2));space(section,16)}
     /** Small caps label at the top of a widget («СЕРИЯ», «СКОРОСТЬ»…). */
     private fun kicker(s:String)=label(s.uppercase(),Type.CAPTION,Ui.ink2(light),true).apply{letterSpacing=.06f}
@@ -87,9 +88,9 @@ internal class StatisticsScreen(private val a:MainActivity,private val data:JSON
         scroll.setBackgroundColor(a.bg);scroll.elevation=a.d(20).toFloat();scroll.clipChildren=false;scroll.addView(content);a.root.addView(scroll,FrameLayout.LayoutParams(-1,-1));a.profileOverlay=scroll
         val head=a.line();head.addView(a.icon("back","Назад"){a.dismissProfile()},LinearLayout.LayoutParams(a.d(Size.TOUCH),a.d(Size.TOUCH)));head.addView(greeting(),LinearLayout.LayoutParams(0,-2,1f));head.addView(a.icon("settings","Настройки"){a.settings()},LinearLayout.LayoutParams(a.d(Size.TOUCH),a.d(Size.TOUCH)));content.addView(head)
         space(content,16)
-        content.addView(PeriodPills(a,listOf("Книги","Комиксы"),if(comics)1 else 0,stretch=true){i->switchTo(if(i==1)ReadingStatistics.COMICS else ReadingStatistics.BOOKS)},LinearLayout.LayoutParams(-1,-2))
+        content.addView(kindSwitch(),LinearLayout.LayoutParams(-1,-2))
         space(content,16)
-        swap.addView(section,FrameLayout.LayoutParams(-1,-2));content.addView(swap,LinearLayout.LayoutParams(-1,-2))
+        swap.addView(section,FrameLayout.LayoutParams(-1,-2));content.addView(streakBox,LinearLayout.LayoutParams(-1,-2));content.addView(swap,LinearLayout.LayoutParams(-1,-2))
         cards()
         if(!motionOn)return
         // one level in (see Depth): the page comes in from the right over the one it was opened from; it starts after
@@ -99,34 +100,45 @@ internal class StatisticsScreen(private val a:MainActivity,private val data:JSON
         ch.postFrameCallback{ch.postFrameCallback{if(scroll.isAttachedToWindow)depth.enter()}}
     }
     /** The cards of the chosen kind; the streak is the same on both. */
-    private fun cards(){section.removeAllViews();entrance.clear()
-        streak()
-        if(comics){speed();readingTime();series();comicTaste();comicRecords();tiers()}
-        else{speed();readingTime();books();taste();records();tiers()}}
-    /** Books ⇄ comics: the cards go out, the other kind's come in (within the switch's own time); remembered. */
+    private fun cards(){entrance.clear()
+        val keep=section;streakBox.removeAllViews();section=streakBox;streak();section=keep
+        section.removeAllViews();kindSteps().forEach{it()}}
+    /** The cards of the chosen kind, one by one (so that they can be built a frame apart). */
+    private fun kindSteps():List<()->Unit> = if(comics)listOf({speed()},{readingTime()},{series()},{comicTaste()},{comicRecords()},{tiers()}) else listOf({speed()},{readingTime()},{books()},{taste()},{records()},{tiers()})
+    /** Books ⇄ comics: the same switch as the reader's (Оглавление / Блокнот / Поиск). */
+    private fun kindSwitch():View{
+        val box=SlidingSegment(a,if(comics)1 else 0,2,Ui.segTrack(light),Ui.segThumb(light),Radius.R24)
+        fun tint(i:Int){for(c in 0 until box.childCount)(box.getChildAt(c) as TextView).setTextColor(if(c==i)a.fg else a.muted)}
+        listOf("Книги" to ReadingStatistics.BOOKS,"Комиксы" to ReadingStatistics.COMICS).forEachIndexed{i,(name,k)->
+            box.addView(a.text(name,Type.TEXT).apply{gravity=Gravity.CENTER;minHeight=a.d(40);a.press(this);setOnClickListener{if(k!=kind){box.choose(i);tint(i);switchTo(k)}}},LinearLayout.LayoutParams(0,-2,1f))}
+        tint(if(comics)1 else 0);return box}
+    /** Books ⇄ comics, the way the tabs below hand over (see [ScreenMotion.pushTab]): the old cards fade out shifting a
+     *  little toward the side they are left for, and while they do the new ones are built a card a frame (nothing heavy
+     *  in any one frame); then they come in from the other side the same short way. Nothing is laid out while they move. */
     private fun switchTo(k:Int){if(k==kind)return;kind=k;a.prefs.put("statsKind",k);a.savePreferences()
         model=ReadingStatistics(data,a.books,kind=k);more=StatsMore(data,a.books,model)
         if(!live||swap.width==0){cards();return}
-        // the other kind's cards are built first, beside the old ones, while nothing moves; then the old ones give way
-        // to them and the part finds its new height in the same time, so there is no jump at any point
-        swapAnim?.cancel()
-        val old=section;val next=a.column().apply{clipChildren=false;clipToPadding=false}
-        section=next;cards()
-        // the same hand-over as between the tabs below (see [ScreenMotion.pushTab]): the old part fades out shifting a
-        // little toward the side it is left for, the new one comes in from the other side the same short way
+        val token=++swapToken
+        // a switch still under way: what shows now stays, as it is
+        val shown=swap.getChildAt(swap.childCount-1)
+        for(c in swap.childCount-2 downTo 0)swap.removeViewAt(c)
+        shown.animate().cancel();shown.alpha=1f;shown.translationX=0f
+        val next=a.column().apply{clipChildren=false;clipToPadding=false}
+        section=next;entrance.clear()
         val shift=a.d(MotionSpec.TAB_SHIFT)*(if(k==ReadingStatistics.COMICS)1f else -1f)
-        old.animate().cancel();next.alpha=0f;next.translationX=shift
-        next.measure(View.MeasureSpec.makeMeasureSpec(swap.width,View.MeasureSpec.EXACTLY),View.MeasureSpec.makeMeasureSpec(0,View.MeasureSpec.UNSPECIFIED))
-        val h0=swap.height;val h1=next.measuredHeight
-        swap.addView(next,FrameLayout.LayoutParams(-1,-2))
-        old.animate().translationX(-shift).alpha(0f).setDuration(MotionSpec.TAB_OUT).setInterpolator(MotionSpec.exit).start()
-        next.animate().translationX(0f).alpha(1f).setStartDelay(MotionSpec.TAB_IN_DELAY).setDuration(MotionSpec.TAB_IN).setInterpolator(MotionSpec.enter).start()
-        // the part finds its new height in the same time, so nothing under it jumps
-        swapAnim=ValueAnimator.ofFloat(0f,1f).apply{duration=MotionSpec.TAB_IN_DELAY+MotionSpec.TAB_IN;interpolator=MotionSpec.move
-            addUpdateListener{val f=it.animatedValue as Float;swap.layoutParams=swap.layoutParams.apply{height=(h0+(h1-h0)*f).toInt()}}
-            addListener(object:android.animation.AnimatorListenerAdapter(){override fun onAnimationEnd(x:android.animation.Animator){
-                old.animate().cancel();swap.removeView(old);next.animate().cancel();next.alpha=1f;next.translationX=0f;swap.layoutParams=swap.layoutParams.apply{height=-2}}})
-            start()}}
+        shown.animate().translationX(-shift).alpha(0f).setDuration(MotionSpec.TAB_OUT).setInterpolator(MotionSpec.exit).start()
+        val steps=kindSteps();var built=0;var gone=false
+        fun enter(){if(token!=swapToken||built<steps.size||!gone)return
+            next.measure(View.MeasureSpec.makeMeasureSpec(swap.width,View.MeasureSpec.EXACTLY),View.MeasureSpec.makeMeasureSpec(0,View.MeasureSpec.UNSPECIFIED))
+            // one height for the whole move (the taller of the two), settled at its end: no layout while the cards move
+            swap.layoutParams=swap.layoutParams.apply{height=maxOf(swap.height,next.measuredHeight)}
+            swap.removeView(shown);next.alpha=0f;next.translationX=shift;swap.addView(next,FrameLayout.LayoutParams(-1,-2))
+            next.animate().translationX(0f).alpha(1f).setStartDelay(MotionSpec.TAB_IN_DELAY).setDuration(MotionSpec.TAB_IN).setInterpolator(MotionSpec.enter).withEndAction{
+                if(token==swapToken)swap.layoutParams=swap.layoutParams.apply{height=-2}}.start()}
+        val frames=android.view.Choreographer.getInstance()
+        fun step(){if(token!=swapToken)return;if(built<steps.size){steps[built]();built++;frames.postFrameCallback{step()}}else enter()}
+        frames.postFrameCallback{step()}
+        swap.postDelayed({gone=true;enter()},MotionSpec.TAB_OUT)}
     // ───────────────────────── glass cards ─────────────────────────
     /** A big light numeral (counts up once when it appears); trailing words are set smaller and grey. */
     /** A count starts while its own card rises, not before (cards rise one after another). */

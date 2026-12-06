@@ -36,21 +36,20 @@ internal class WidgetCardDrawable(private val a:MainActivity,private val radius:
     @Deprecated("Deprecated in Java") override fun getOpacity()=PixelFormat.TRANSLUCENT
 }
 
-/** Pill switch (Неделя / Месяц / Год, Книги / Комиксы): a quiet capsule with a lighter pill that glides under the chosen
+/** Pill switch (Неделя / Месяц / Год): a quiet capsule with a lighter pill that glides under the chosen
  *  one and the labels change colour with it. The pill is only drawn (moved and stretched by a paint, never by a layout),
  *  so the glide costs no layout pass. */
-internal class PeriodPills(private val a:MainActivity,labels:List<String>,selected:Int,stretch:Boolean=false,private val onSelect:(Int)->Unit):FrameLayout(a){
+internal class PeriodPills(private val a:MainActivity,labels:List<String>,selected:Int,private val onSelect:(Int)->Unit):FrameLayout(a){
     private val row=LinearLayout(a).apply{orientation=LinearLayout.HORIZONTAL}
-    // stretched (books / comics across the page), the halves share the width and stand a little taller
-    private val items=labels.map{s->a.text(s,if(stretch)14f else 13f,a.muted).apply{gravity=Gravity.CENTER;setPadding(a.d(14),a.d(if(stretch)10 else 7),a.d(14),a.d(if(stretch)10 else 7));isClickable=true}}
+    private val items=labels.map{s->a.text(s,13f,a.muted).apply{gravity=Gravity.CENTER;setPadding(a.d(14),a.d(7),a.d(14),a.d(7));isClickable=true}}
     private val paint=Paint(Paint.ANTI_ALIAS_FLAG).apply{color=Ui.segThumb(a.light)}
     private var current=selected;private var slide:ValueAnimator?=null
     private var thumbX=0f;private var thumbW=0f
     private val on get()=a.fg
     init{setPadding(a.d(3),a.d(3),a.d(3),a.d(3));setWillNotDraw(false)
         background=android.graphics.drawable.GradientDrawable().apply{setColor(Ui.segTrack(a.light));cornerRadius=a.d(24).toFloat()}
-        addView(row,LayoutParams(if(stretch)-1 else -2,-2))
-        items.forEachIndexed{i,t->row.addView(t,if(stretch)LinearLayout.LayoutParams(0,-2,1f) else LinearLayout.LayoutParams(-2,-2));t.setOnClickListener{if(i!=current)select(i)}}
+        addView(row,LayoutParams(-2,-2))
+        items.forEachIndexed{i,t->row.addView(t,LinearLayout.LayoutParams(-2,-2));t.setOnClickListener{if(i!=current)select(i)}}
         items.forEachIndexed{i,t->t.setTextColor(if(i==current)on else a.muted);t.typeface=PolkaFonts.sans(400)}}
     override fun onLayout(changed:Boolean,l:Int,t:Int,r:Int,b:Int){super.onLayout(changed,l,t,r,b);if(slide?.isRunning!=true){thumbX=items[current].left.toFloat();thumbW=items[current].width.toFloat()}}
     override fun dispatchDraw(c:Canvas){
