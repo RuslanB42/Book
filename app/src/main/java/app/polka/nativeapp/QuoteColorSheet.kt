@@ -37,7 +37,6 @@ internal class QuoteColorSheet(private val a:MainActivity,private val readerBg:I
         val root=DragRoot().apply{isClickable=true;setOnClickListener{close()}}
         val sheet=a.column().apply{clipToPadding=false;clipChildren=false;isClickable=true;setPadding(a.d(18),a.d(12),a.d(18),a.d(20));elevation=a.d(16).toFloat()
             background=GradientDrawable().apply{setColor(sheetColor);cornerRadius=a.d(Radius.R28).toFloat();setStroke(1,Ui.fill(a.light))}}
-        sheet.addView(View(a).apply{background=a.shape(Ui.handle(a.light),3)},LinearLayout.LayoutParams(a.d(36),a.d(5)).apply{gravity=Gravity.CENTER_HORIZONTAL;bottomMargin=a.d(14)})
         // the one window head: «×» on the left, the title in the middle, «Готово» on the right
         val head=a.windowHead("Свой цвет",true,a.fg,Ui.fill(a.light),{close()},a.headAction("Готово",a.fg){close()})
         sheet.addView(head,LinearLayout.LayoutParams(-1,a.d(Size.HEADER)).apply{leftMargin=-a.d(6);rightMargin=-a.d(6);bottomMargin=a.d(10)})
@@ -58,7 +57,7 @@ internal class QuoteColorSheet(private val a:MainActivity,private val readerBg:I
         buildRow(null)
         holder=sheet
         val lp=FrameLayout.LayoutParams(-1,-2,Gravity.BOTTOM).apply{setMargins(a.d(8),0,a.d(8),a.d(8))}
-        root.addView(sheet,lp)
+        root.addView(sheet,lp);root.addView(SheetGrip(a,sheet,{1f},readerBg),SheetGrip.params(a))
         dlg.setContentView(root)
         dlg.window?.let{w->w.setBackgroundDrawable(android.graphics.drawable.ColorDrawable(0));w.clearFlags(WindowManager.LayoutParams.FLAG_DIM_BEHIND);w.setLayout(-1,-1);w.setWindowAnimations(0)
             ReaderWindow.configure(w,true,readerBg)

@@ -181,8 +181,8 @@ class PolkaSheetBuilder(private val a:MainActivity) {
                 a.controlSurface(box,22f,sheet=true).apply{flushBottom=!wide;refresh()};panel=box
                 val animated=!a.reducedMotion;if(animated)box.alpha=0f
                 motion=SheetMotion{value->moveSheet(value)}
-                val handle=FrameLayout(a).apply { addView(View(a).apply { background=a.shape(Ui.handle(a.light),2) },FrameLayout.LayoutParams(a.d(36),a.d(4),Gravity.CENTER)) }
-                box.addView(handle,LinearLayout.LayoutParams(-1,a.d(16)))
+                // the grabber floats above the sheet's top edge (PolkaSheetFrame), so only a little room is left at the top
+                box.addView(View(a),LinearLayout.LayoutParams(-1,a.d(8)))
                 // the one window head: «×» on the left (also when the corner holds an action), the title in the middle
                 val head=a.windowHead(title,true,a.fg,Ui.fill(a.light),if(cancel){{dismiss()}}else null,headerAction?.let{(label,fn)->a.headAction(label,a.muted,fn)})
                 box.addView(head,LinearLayout.LayoutParams(-1,a.d(Size.HEADER)).apply{leftMargin=a.d(12);rightMargin=a.d(12);bottomMargin=a.d(4)})
@@ -280,7 +280,7 @@ internal class PolkaSheetFrame(private val a:MainActivity,internal val panel:Lin
      *  list under it can scroll up), the touch becomes the sheet's drag and the content under it gets a cancel. */
     override fun dispatchTouchEvent(e:MotionEvent):Boolean{val d=drag?:return super.dispatchTouchEvent(e)
         when(e.actionMasked){
-            MotionEvent.ACTION_DOWN->{dragging=false;val r=android.graphics.Rect();panel.getGlobalVisibleRect(r)
+            MotionEvent.ACTION_DOWN->{dragging=false;val r=android.graphics.Rect();panel.getGlobalVisibleRect(r);if(!wide)r.top-=a.d(30) // (the grabber floats above the sheet and drags it too)
                 watching=r.contains(e.rawX.toInt(),e.rawY.toInt())&&!scrollsUp(panel,e.rawX.toInt(),e.rawY.toInt());dy0=e.rawY;dx0=e.rawX}
             MotionEvent.ACTION_MOVE->if(watching&&!dragging){val dy=e.rawY-dy0;val dx=e.rawX-dx0
                 if(dy<-slop||kotlin.math.abs(dx)>slop&&kotlin.math.abs(dx)>dy)watching=false
@@ -292,10 +292,12 @@ internal class PolkaSheetFrame(private val a:MainActivity,internal val panel:Lin
         return super.dispatchTouchEvent(e)}
     internal val shade=View(a).apply{setBackgroundColor(Ui.scrim(a.light))}
     private var safe=androidx.core.graphics.Insets.NONE
+    private val grip=SheetGrip(a,panel){shade.alpha}
     init {
         addView(shade,LayoutParams(-1,-1))
         clipChildren=true;clipToPadding=false
         addView(panel,LayoutParams(if(wide)a.d(540)else -1,-2,if(wide)Gravity.CENTER else Gravity.BOTTOM))
+        if(!wide)addView(grip,SheetGrip.params(a))
         safeArea(a.appInsets)
     }
     internal fun safeArea(value:androidx.core.graphics.Insets) {
@@ -315,6 +317,7 @@ internal class PolkaSheetFrame(private val a:MainActivity,internal val panel:Lin
         val w=MeasureSpec.getSize(widthSpec);val h=MeasureSpec.getSize(heightSpec)
         setMeasuredDimension(w,h)
         shade.measure(MeasureSpec.makeMeasureSpec(w,MeasureSpec.EXACTLY),MeasureSpec.makeMeasureSpec(h,MeasureSpec.EXACTLY))
+        if(grip.parent===this)grip.measure(MeasureSpec.makeMeasureSpec(a.d(56),MeasureSpec.EXACTLY),MeasureSpec.makeMeasureSpec(a.d(18),MeasureSpec.EXACTLY))
         val panelWidth=if(wide)minOf(a.d(540),(w-safe.left-safe.right-a.d(32)).coerceAtLeast(1))else w
         val available=(h-safe.top-a.d(48)-(if(wide)safe.bottom+a.d(24)else 0)).coerceAtLeast(1)
         panel.measure(MeasureSpec.makeMeasureSpec(panelWidth,MeasureSpec.EXACTLY),MeasureSpec.makeMeasureSpec(available,if(tall)MeasureSpec.EXACTLY else MeasureSpec.AT_MOST))

@@ -73,6 +73,8 @@ internal object Ui {
     fun press(l:Boolean)=if(l)0x1c000000 else 0x1fffffff
     /** A sheet's grabber at its top. */
     fun handle(l:Boolean)=if(l)0x33000000 else 0x33ffffff
+    /** The grabber that floats over the dimmed page above a sheet's top edge (outside the sheet itself). */
+    fun grip(l:Boolean)=if(l)0x66000000 else 0x99ffffff.toInt()
     /** A ring or edge drawn round something (swatches, outlined chips, empty places). */
     fun outline(l:Boolean)=if(l)0x2e000000 else 0x2effffff
     /** What is chosen on a filled track (a segment's thumb, a pressed surface): opaque. */
