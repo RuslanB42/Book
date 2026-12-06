@@ -69,8 +69,6 @@ internal class StatisticsScreen(private val a:MainActivity,private val data:JSON
     private var section=a.column().apply{clipChildren=false;clipToPadding=false}
     /** Holds the cards; while the kind is switched it holds the old part and the new one over each other. */
     private val swap=FrameLayout(a).apply{clipChildren=false;clipToPadding=false}
-    /** The streak: the same on both kinds, so it stays where it is when the kind is switched. */
-    private val streakBox=a.column().apply{clipChildren=false;clipToPadding=false}
     private var swapToken=0
     private fun add(card:View){entrance.add(card);section.addView(card,LinearLayout.LayoutParams(-1,-2));space(section,16)}
     /** Small caps label at the top of a widget («СЕРИЯ», «СКОРОСТЬ»…). */
@@ -90,7 +88,7 @@ internal class StatisticsScreen(private val a:MainActivity,private val data:JSON
         space(content,16)
         content.addView(kindSwitch(),LinearLayout.LayoutParams(-1,-2))
         space(content,16)
-        swap.addView(section,FrameLayout.LayoutParams(-1,-2));content.addView(streakBox,LinearLayout.LayoutParams(-1,-2));content.addView(swap,LinearLayout.LayoutParams(-1,-2))
+        swap.addView(section,FrameLayout.LayoutParams(-1,-2));content.addView(swap,LinearLayout.LayoutParams(-1,-2))
         cards()
         if(!motionOn)return
         // one level in (see Depth): the page comes in from the right over the one it was opened from; it starts after
@@ -100,11 +98,9 @@ internal class StatisticsScreen(private val a:MainActivity,private val data:JSON
         ch.postFrameCallback{ch.postFrameCallback{if(scroll.isAttachedToWindow)depth.enter()}}
     }
     /** The cards of the chosen kind; the streak is the same on both. */
-    private fun cards(){entrance.clear()
-        val keep=section;streakBox.removeAllViews();section=streakBox;streak();section=keep
-        section.removeAllViews();kindSteps().forEach{it()}}
-    /** The cards of the chosen kind, one by one (so that they can be built a frame apart). */
-    private fun kindSteps():List<()->Unit> = if(comics)listOf({speed()},{readingTime()},{series()},{comicTaste()},{comicRecords()},{tiers()}) else listOf({speed()},{readingTime()},{books()},{taste()},{records()},{tiers()})
+    private fun cards(){section.removeAllViews();entrance.clear();kindSteps().forEach{it()}}
+    /** The cards of the chosen kind (the streak first, the same for both but handed over with the rest), one by one so that they can be built a frame apart. */
+    private fun kindSteps():List<()->Unit> = if(comics)listOf({streak()},{speed()},{readingTime()},{series()},{comicTaste()},{comicRecords()},{tiers()}) else listOf({streak()},{speed()},{readingTime()},{books()},{taste()},{records()},{tiers()})
     /** Books ⇄ comics: the same switch as the reader's (Оглавление / Блокнот / Поиск). */
     private fun kindSwitch():View{
         val box=SlidingSegment(a,if(comics)1 else 0,2,Ui.segTrack(light),Ui.segThumb(light),Radius.R24)
