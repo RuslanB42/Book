@@ -98,7 +98,7 @@ internal class StatisticsScreen(private val a:MainActivity,private val data:JSON
     /** The cards of the chosen kind; the streak is the same on both. */
     private fun cards(){section.removeAllViews();entrance.clear()
         streak()
-        if(comics){readingTime();series();comicTaste();comicRecords();tiers()}
+        if(comics){speed();readingTime();series();comicTaste();comicRecords();tiers()}
         else{speed();readingTime();books();taste();records();tiers()}}
     /** Books ⇄ comics: the cards go out, the other kind's come in (within the switch's own time); remembered. */
     private fun switchTo(k:Int){if(k==kind)return;kind=k;a.prefs.put("statsKind",k);a.savePreferences()
@@ -190,23 +190,25 @@ internal class StatisticsScreen(private val a:MainActivity,private val data:JSON
     private fun shortDate(d:LocalDate)=if(d==today)"сегодня" else d.format(DateTimeFormatter.ofPattern("EE, d MMMM",ru)).replace(".","")
 
     /** Speed (approved «Линия»): the number, a page's time in plain words, and the weeks as the card's floor; the
-     *  month's change sits small in the corner; holding the line shows a week. */
+     *  month's change sits small in the corner; holding the line shows a week. Books: words a minute; comics have no
+     *  words, so theirs is pages an hour (and no «average reader» line to hold it against). */
     private fun speed(){
         val box=surface()
-        val trend=more.trend()?.takeIf{abs(it)>=1}
+        val value=if(comics)model.pace else model.speed;val unit=if(comics)" страниц в час" else " слов в минуту";val short=if(comics)"стр. в час" else "слов в минуту"
+        val trend=(if(comics)more.paceTrend() else more.trend())?.takeIf{abs(it)>=1}
         headRow(box,"Скорость",trend?.let{t->label("${if(t>0)"+" else "−"}${abs(t)}% за месяц",Type.CAPTION,if(t>0)mint else rose,true)})
         space(box,14)
-        box.addView(if(model.speed>0)bigCount(model.speed," слов в минуту",Type.NUMBER,Type.BODY/Type.NUMBER) else big("—",Type.NUMBER))
+        box.addView(if(value>0)bigCount(value,unit,Type.NUMBER,Type.BODY/Type.NUMBER) else big("—",Type.NUMBER))
         space(box,4)
-        box.addView(label(more.pageSeconds()?.let{"страница в среднем за ${pageTime(it)}"}?:"появится после пары минут чтения",Type.SECONDARY))
-        val weeks=more.weeklySpeed()
-        if(weeks.size>=2){val chart=EdgeLine(a,blue,live)
+        box.addView(label((if(comics)more.pagePaceSeconds() else more.pageSeconds())?.let{"страница в среднем за ${pageTime(it)}"}?:"появится после пары минут чтения",Type.SECONDARY))
+        val weeks=if(comics)more.weeklyPace() else more.weeklySpeed()
+        if(weeks.size>=2){val chart=EdgeLine(a,if(comics)orange else blue,live)
             val fmt=DateTimeFormatter.ofPattern("d MMM",ru)
-            val pts=weeks.mapIndexed{i,(w,v)->EdgeLine.Point(v.toFloat(),"$v слов в минуту",if(i==weeks.size-1&&!w.plusDays(6).isBefore(today))"эта неделя" else "${w.format(fmt).replace(".","")} – ${w.plusDays(6).format(fmt).replace(".","")}")}
+            val pts=weeks.mapIndexed{i,(w,v)->EdgeLine.Point(v.toFloat(),"$v $short",if(i==weeks.size-1&&!w.plusDays(6).isBefore(today))"эта неделя" else "${w.format(fmt).replace(".","")} – ${w.plusDays(6).format(fmt).replace(".","")}")}
             // a month's name in the middle of its weeks
             val labels=weeks.mapIndexedNotNull{i,(w,_)->if(i==0||w.monthValue!=weeks[i-1].first.monthValue)i to w.month.getDisplayName(java.time.format.TextStyle.SHORT_STANDALONE,ru).trimEnd('.').take(3) else null}
-            chart.set(pts,labels,-1,ReadingTracker.USUAL_WPM.toFloat(),"средний читатель",false,spans=true);floorChart(box,chart)}
-        box.contentDescription=if(model.speed>0)"Скорость чтения: ${model.speed} слов в минуту" else "Скорость чтения появится после пары минут чтения"
+            chart.set(pts,labels,-1,if(comics)null else ReadingTracker.USUAL_WPM.toFloat(),"средний читатель",false,spans=true);floorChart(box,chart)}
+        box.contentDescription=if(value>0)"Скорость чтения: $value${unit}" else "Скорость чтения появится после пары минут чтения"
         add(box)
     }
 

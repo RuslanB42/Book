@@ -57,6 +57,9 @@ class ReadingStatistics(val source:JSONObject,books:List<JSONObject>,val today:L
         val k=share(day);return (n*k).roundToInt() to (ms*k).toLong()}
     /** Words a minute between two days (inclusive). */
     fun speedBetween(from:LocalDate,to:LocalDate):Int{var c=0L;var t=0L;var d=from;while(!d.isAfter(to)){c+=chars(d);t+=textMs(d);d=d.plusDays(1)};return readingSpeed(c,t)}
+    /** Pages an hour between two days (inclusive): a comic has no words, so its speed is its pages over the time they took. */
+    fun paceBetween(from:LocalDate,to:LocalDate):Int{var p=0.0;var t=0L;var d=from;while(!d.isAfter(to)){p+=pages(d);t+=ms(d);d=d.plusDays(1)}
+        return if(t<60000L||p<=0.0)0 else (p*3600000.0/t).roundToInt()}
     val first=entries.firstOrNull { ms(it.first)>0 }?.first
     fun start(period:Int)=when(period) { 0->today.withDayOfMonth(1); 1->today.withDayOfYear(1); else->first ?: today }
     fun total(period:Int)=entries.filter { it.first>=start(period) }.sumOf { ms(it.first) }
@@ -66,6 +69,9 @@ class ReadingStatistics(val source:JSONObject,books:List<JSONObject>,val today:L
     /** The reader's speed now: the last three months (all the time while they hold under ten minutes of reading). */
     val speed:Int by lazy{val from=today.minusDays(89);var ms=0L;var d=from;while(!d.isAfter(today)){ms+=textMs(d);d=d.plusDays(1)}
         if(ms>=10*60000L)speedBetween(from,today) else speedBetween(first?:today,today)}
+    /** The pace now, as the speed is worked out: the last three months (all the time while they hold under ten minutes). */
+    val pace:Int by lazy{val from=today.minusDays(89);var ms=0L;var d=from;while(!d.isAfter(today)){ms+=ms(d);d=d.plusDays(1)}
+        if(ms>=10*60000L)paceBetween(from,today) else paceBetween(first?:today,today)}
     val dailyGoal=source.optInt("goal",10).coerceIn(1,1440)
     fun met(day:LocalDate)=day<=today && (days.optJSONObject(day.toString())?.optBoolean("met")==true || ms(day)>=dailyGoal*60000L)
     /** The streak as the app keeps it (approved): days in a row with the daily goal met. A missed day is covered by a

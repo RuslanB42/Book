@@ -22,6 +22,15 @@ internal class StatsMore(private val data:JSONObject,private val books:List<JSON
         return (51 downTo 0).map{monday.minusWeeks(it.toLong())}.mapNotNull{w->
             model.speedBetween(w,w.plusDays(6)).takeIf{it>0}?.let{w to it}}.takeLast(count)
     }
+    /** Pages an hour week by week, the same weeks as [weeklySpeed]. */
+    fun weeklyPace(count:Int=12):List<Pair<LocalDate,Int>>{
+        val monday=today.minusDays(today.dayOfWeek.value-1L)
+        return (51 downTo 0).map{monday.minusWeeks(it.toLong())}.mapNotNull{w->model.paceBetween(w,w.plusDays(6)).takeIf{it>0}?.let{w to it}}.takeLast(count)}
+    /** The month's change in pace, as [trend] is for the speed. */
+    fun paceTrend():Int?{val now=model.paceBetween(today.minusDays(29),today);val before=model.paceBetween(today.minusDays(59),today.minusDays(30))
+        if(now<=0||before<=0)return null;return ((now-before)*100.0/before).roundToInt()}
+    /** Seconds a page takes at the pace now. */
+    fun pagePaceSeconds():Int?{val p=model.pace;return if(p>0)(3600.0/p).roundToInt() else null}
     private fun speedBetween(from:LocalDate,to:LocalDate)=model.speedBetween(from,to)
     /** The last 30 days against the 30 before them, in per cent; null while either is unknown. */
     fun trend():Int?{val now=speedBetween(today.minusDays(29),today);val before=speedBetween(today.minusDays(59),today.minusDays(30))
