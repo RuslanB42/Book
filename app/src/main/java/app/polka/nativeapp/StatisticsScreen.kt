@@ -214,7 +214,7 @@ internal class StatisticsScreen(private val a:MainActivity,private val data:JSON
     /** A chart that is the floor of its card: it runs to the card's edges at the sides and the bottom. */
     private fun floorChart(box:LinearLayout,chart:View,top:Int=12){box.clipToOutline=true
         box.addView(chart,LinearLayout.LayoutParams(-1,a.d(124)).apply{topMargin=a.d(top);leftMargin=-a.d(18);rightMargin=-a.d(18);bottomMargin=-a.d(18)})}
-    private fun headRow(box:LinearLayout,title:String,right:View?){val row=a.line().apply{gravity=Gravity.CENTER_VERTICAL};row.addView(kicker(title),LinearLayout.LayoutParams(0,-2,1f));right?.let{row.addView(it)};box.addView(row)}
+    private fun headRow(box:LinearLayout,title:String,right:View?){box.addView(if(right==null)kicker(title) else HeadRow(a,kicker(title),right),LinearLayout.LayoutParams(-1,-2))}
     private fun shortDate(d:LocalDate)=if(d==today)"сегодня" else d.format(DateTimeFormatter.ofPattern("EE, d MMMM",ru)).replace(".","")
 
     /** Speed (approved «Линия»): the number, a page's time in plain words, and the weeks as the card's floor; the

@@ -5,6 +5,7 @@ import android.graphics.*
 import android.graphics.drawable.Drawable
 import android.view.Gravity
 import android.view.View
+import android.view.ViewGroup
 import android.widget.FrameLayout
 import android.widget.LinearLayout
 import kotlin.math.*
@@ -66,6 +67,24 @@ internal class PeriodPills(private val a:MainActivity,labels:List<String>,select
         slide?.cancel();slide=ValueAnimator.ofFloat(0f,1f).apply{duration=MotionSpec.SWITCH;interpolator=MotionSpec.move
             addUpdateListener{val k=it.animatedValue as Float;thumbX=x0+(x1-x0)*k;thumbW=w0+(w1-w0)*k;invalidate()
                 items[from].setTextColor(ev.evaluate(k,on,a.muted) as Int);items[i].setTextColor(ev.evaluate(k,a.muted,on) as Int)};start()}}
+}
+
+/** A card's head: the title at the left and something at the right (a switch, a figure). On a narrow screen, where they
+ *  would run into each other, the right one steps down under the title instead of being squeezed against it. */
+internal class HeadRow(private val a:MainActivity,private val left:View,private val right:View):ViewGroup(a){
+    private val gap=a.d(16);private val drop=a.d(12)
+    private var stacked=false
+    init{addView(left);addView(right)}
+    override fun onMeasure(ws:Int,hs:Int){val w=MeasureSpec.getSize(ws);val any=MeasureSpec.makeMeasureSpec(0,MeasureSpec.UNSPECIFIED)
+        left.measure(any,any);right.measure(any,any)
+        stacked=left.measuredWidth+gap+right.measuredWidth>w
+        if(stacked){left.measure(MeasureSpec.makeMeasureSpec(w,MeasureSpec.AT_MOST),any);right.measure(MeasureSpec.makeMeasureSpec(w,MeasureSpec.AT_MOST),any)
+            setMeasuredDimension(w,left.measuredHeight+drop+right.measuredHeight)}
+        else setMeasuredDimension(w,maxOf(left.measuredHeight,right.measuredHeight))}
+    override fun onLayout(changed:Boolean,l:Int,t:Int,r:Int,b:Int){val w=r-l;val h=b-t
+        if(stacked){left.layout(0,0,left.measuredWidth,left.measuredHeight);val y=left.measuredHeight+drop;right.layout(0,y,right.measuredWidth,y+right.measuredHeight)}
+        else{left.layout(0,(h-left.measuredHeight)/2,left.measuredWidth,(h-left.measuredHeight)/2+left.measuredHeight)
+            right.layout(w-right.measuredWidth,(h-right.measuredHeight)/2,w,(h-right.measuredHeight)/2+right.measuredHeight)}}
 }
 
 /** The streak flame (approved look): the classic three-layer flame with a warm halo, a richer outer gradient, light
