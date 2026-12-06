@@ -258,7 +258,7 @@ class PolkaSheetBuilder(private val a:MainActivity) {
                     MotionEvent.ACTION_MOVE -> {motion?.snap(((grabbed+e.rawY-down)/box.height.coerceAtLeast(1)).coerceIn(0f,1f))}
                     MotionEvent.ACTION_UP,MotionEvent.ACTION_CANCEL -> { val dy=box.translationY; val speed=dy/maxOf(1,e.eventTime-downAt); if(e.actionMasked==MotionEvent.ACTION_UP && (dy>a.d(120) || speed>.6f*a.resources.displayMetrics.density)) dismiss() else {motion?.snap(dy/box.height.coerceAtLeast(1));if(a.reducedMotion)motion?.snap(0f)else motion?.to(0f)} }
                 }; true }
-                handle.setOnTouchListener(drag); head.setOnTouchListener(drag);frame.drag=drag;box.addOnAttachStateChangeListener(object:View.OnAttachStateChangeListener{override fun onViewAttachedToWindow(v:View){};override fun onViewDetachedFromWindow(v:View){motion?.stop()}})
+                head.setOnTouchListener(drag);frame.drag=drag;box.addOnAttachStateChangeListener(object:View.OnAttachStateChangeListener{override fun onViewAttachedToWindow(v:View){};override fun onViewDetachedFromWindow(v:View){motion?.stop()}})
             }
         }
         sheet.setCancelable(cancel); sheet.setCanceledOnTouchOutside(cancel); sheet.show(); prepareKeyboard(sheet); if(a.immersiveSheets&&a.reader==null)ReaderWindow.configure(sheet.window!!,true,a.bg); if(a.reader!=null){ReaderWindow.configure(sheet.window!!,true,a.bg);sheet.setOnDismissListener{if(a.reader!=null)ReaderWindow.configure(a.window,true,a.bg)}}; return sheet
@@ -292,7 +292,7 @@ internal class PolkaSheetFrame(private val a:MainActivity,internal val panel:Lin
         return super.dispatchTouchEvent(e)}
     internal val shade=View(a).apply{setBackgroundColor(Ui.scrim(a.light))}
     private var safe=androidx.core.graphics.Insets.NONE
-    private val grip=SheetGrip(a,panel){shade.alpha}
+    private val grip=SheetGrip(a,panel,null){shade.alpha}
     init {
         addView(shade,LayoutParams(-1,-1))
         clipChildren=true;clipToPadding=false

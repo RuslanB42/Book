@@ -11,7 +11,7 @@ import android.view.ViewTreeObserver
  * edge and rides with it (the sheet's own translation, and the scrim's fade, are read before every frame).
  * Put it into the sheet's parent after the sheet; it lays itself out at the top and moves down to the sheet.
  */
-internal class SheetGrip(private val a:MainActivity,private val panel:View,private val fade:()->Float,over:Int?=null):View(a),ViewTreeObserver.OnPreDrawListener {
+internal class SheetGrip(private val a:MainActivity,private val panel:View,over:Int?,private val fade:()->Float):View(a),ViewTreeObserver.OnPreDrawListener {
     private val paint=Paint(Paint.ANTI_ALIAS_FLAG).apply{color=if(over==null)Ui.grip(a.light) else if(androidx.core.graphics.ColorUtils.calculateLuminance(over)<.5)0x99ffffff.toInt() else 0x66000000}
     private val bar=RectF()
     init{isClickable=false;isFocusable=false;importantForAccessibility=IMPORTANT_FOR_ACCESSIBILITY_NO}

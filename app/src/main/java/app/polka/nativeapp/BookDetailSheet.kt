@@ -24,7 +24,7 @@ class BookDetailSheet(private val a:MainActivity,private val book:JSONObject,pri
  private fun reduced()=a.reducedMotion
  init{a.controlSurface(panel,22f,sheet=true).apply{flushBottom=true;refresh()};clipChildren=false;clipToPadding=false;elevation=a.d(40).toFloat();isClickable=true;isFocusableInTouchMode=true;contentDescription="О книге: ${book.str("title")}";addView(scrim,LayoutParams(-1,-1));addView(panel,LayoutParams(-1,-1,Gravity.BOTTOM).apply{topMargin=a.d(48)})
   panel.addView(scroller,LayoutParams(-1,-1));scroller.addView(content);panel.addView(DetailTopFade(a),LayoutParams(-1,a.d(DetailTopFade.DEPTH_DP),Gravity.TOP));build()
-  addView(SheetGrip(a,panel){scrim.alpha},SheetGrip.params(a))
+  addView(SheetGrip(a,panel,null){scrim.alpha},SheetGrip.params(a))
 
  }
  private fun live(v:TextView,fn:()->String){updates.add{v.text=fn()};v.text=fn()}

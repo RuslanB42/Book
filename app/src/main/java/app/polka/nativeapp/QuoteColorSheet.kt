@@ -57,7 +57,7 @@ internal class QuoteColorSheet(private val a:MainActivity,private val readerBg:I
         buildRow(null)
         holder=sheet
         val lp=FrameLayout.LayoutParams(-1,-2,Gravity.BOTTOM).apply{setMargins(a.d(8),0,a.d(8),a.d(8))}
-        root.addView(sheet,lp);root.addView(SheetGrip(a,sheet,{1f},readerBg),SheetGrip.params(a))
+        root.addView(sheet,lp);root.addView(SheetGrip(a,sheet,readerBg){1f},SheetGrip.params(a))
         dlg.setContentView(root)
         dlg.window?.let{w->w.setBackgroundDrawable(android.graphics.drawable.ColorDrawable(0));w.clearFlags(WindowManager.LayoutParams.FLAG_DIM_BEHIND);w.setLayout(-1,-1);w.setWindowAnimations(0)
             ReaderWindow.configure(w,true,readerBg)
