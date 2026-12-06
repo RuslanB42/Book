@@ -26,8 +26,6 @@ internal class StatsMore(private val data:JSONObject,private val books:List<JSON
     fun weeklyPace(count:Int=12):List<Pair<LocalDate,Int>>{
         val monday=today.minusDays(today.dayOfWeek.value-1L)
         return (51 downTo 0).map{monday.minusWeeks(it.toLong())}.mapNotNull{w->model.paceBetween(w,w.plusDays(6)).takeIf{it>0}?.let{w to it}}.takeLast(count)}
-    /** Pages an hour day by day over the last [count] days that had enough reading (for the weeks not yet being two). */
-    fun dailyPace(count:Int=28):List<Pair<LocalDate,Int>> =(count-1 downTo 0).map{today.minusDays(it.toLong())}.mapNotNull{d->model.paceBetween(d,d).takeIf{it>0}?.let{d to it}}
     /** The month's change in pace, as [trend] is for the speed. */
     fun paceTrend():Int?{val now=model.paceBetween(today.minusDays(29),today);val before=model.paceBetween(today.minusDays(59),today.minusDays(30))
         if(now<=0||before<=0)return null;return ((now-before)*100.0/before).roundToInt()}

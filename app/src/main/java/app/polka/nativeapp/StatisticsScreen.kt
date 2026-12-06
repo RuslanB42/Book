@@ -201,17 +201,16 @@ internal class StatisticsScreen(private val a:MainActivity,private val data:JSON
         box.addView(if(value>0)bigCount(value,unit,Type.NUMBER,Type.BODY/Type.NUMBER) else big("—",Type.NUMBER))
         space(box,4)
         box.addView(label((if(comics)more.pagePaceSeconds() else more.pageSeconds())?.let{"страница в среднем за ${pageTime(it)}"}?:"появится после пары минут чтения",Type.SECONDARY))
-        val weeks=if(comics)more.weeklyPace() else more.weeklySpeed()
-        // a comics' reader with under two weeks of reading gets the line by days instead
-        val days=if(comics&&weeks.size<2)more.dailyPace() else emptyList()
-        if(days.size>=2){val chart=EdgeLine(a,orange,live);val fmt=DateTimeFormatter.ofPattern("d MMM",ru)
-            chart.set(days.map{(d,v)->EdgeLine.Point(v.toFloat(),"$v $short",shortDate(d))},days.mapIndexedNotNull{i,(d,_)->if(i==0||i==days.size-1||d.dayOfMonth==1)i to d.format(fmt).replace(".","") else null},-1,null,"",false);floorChart(box,chart)}
-        else if(weeks.size>=2){val chart=EdgeLine(a,if(comics)orange else blue,live)
-            val fmt=DateTimeFormatter.ofPattern("d MMM",ru)
-            val pts=weeks.mapIndexed{i,(w,v)->EdgeLine.Point(v.toFloat(),"$v $short",if(i==weeks.size-1&&!w.plusDays(6).isBefore(today))"эта неделя" else "${w.format(fmt).replace(".","")} – ${w.plusDays(6).format(fmt).replace(".","")}")}
-            // a month's name in the middle of its weeks
-            val labels=weeks.mapIndexedNotNull{i,(w,_)->if(i==0||w.monthValue!=weeks[i-1].first.monthValue)i to w.month.getDisplayName(java.time.format.TextStyle.SHORT_STANDALONE,ru).trimEnd('.').take(3) else null}
-            chart.set(pts,labels,-1,if(comics)null else ReadingTracker.USUAL_WPM.toFloat(),"средний читатель",false,spans=true);floorChart(box,chart)}
+        // always drawn: with under two weeks of reading the line is the last twelve weeks, the empty ones at nothing
+        val real=if(comics)more.weeklyPace() else more.weeklySpeed()
+        val monday=today.minusDays(today.dayOfWeek.value-1L)
+        val weeks=if(real.size>=2)real else (11 downTo 0).map{monday.minusWeeks(it.toLong()).let{w->w to (real.firstOrNull{r->r.first==w}?.second?:0)}}
+        val chart=EdgeLine(a,if(comics)orange else blue,live)
+        val fmt=DateTimeFormatter.ofPattern("d MMM",ru)
+        val pts=weeks.mapIndexed{i,(w,v)->EdgeLine.Point(v.toFloat(),if(v>0)"$v $short" else "нет чтения",if(i==weeks.size-1&&!w.plusDays(6).isBefore(today))"эта неделя" else "${w.format(fmt).replace(".","")} – ${w.plusDays(6).format(fmt).replace(".","")}")}
+        // a month's name in the middle of its weeks
+        val labels=weeks.mapIndexedNotNull{i,(w,_)->if(i==0||w.monthValue!=weeks[i-1].first.monthValue)i to w.month.getDisplayName(java.time.format.TextStyle.SHORT_STANDALONE,ru).trimEnd('.').take(3) else null}
+        chart.set(pts,labels,-1,if(comics)null else ReadingTracker.USUAL_WPM.toFloat(),"средний читатель",real.size<2,spans=true);floorChart(box,chart)
         box.contentDescription=if(value>0)"Скорость чтения: $value${unit}" else "Скорость чтения появится после пары минут чтения"
         add(box)
     }
