@@ -112,16 +112,20 @@ internal class StatisticsScreen(private val a:MainActivity,private val data:JSON
         swapAnim?.cancel()
         val old=section;val next=a.column().apply{clipChildren=false;clipToPadding=false}
         section=next;cards()
-        next.alpha=0f;next.translationY=a.d(8).toFloat()
+        // the same hand-over as between the tabs below (see [ScreenMotion.pushTab]): the old part fades out shifting a
+        // little toward the side it is left for, the new one comes in from the other side the same short way
+        val shift=a.d(MotionSpec.TAB_SHIFT)*(if(k==ReadingStatistics.COMICS)1f else -1f)
+        old.animate().cancel();next.alpha=0f;next.translationX=shift
         next.measure(View.MeasureSpec.makeMeasureSpec(swap.width,View.MeasureSpec.EXACTLY),View.MeasureSpec.makeMeasureSpec(0,View.MeasureSpec.UNSPECIFIED))
         val h0=swap.height;val h1=next.measuredHeight
         swap.addView(next,FrameLayout.LayoutParams(-1,-2))
-        swapAnim=ValueAnimator.ofFloat(0f,1f).apply{duration=MotionSpec.SWITCH;interpolator=MotionSpec.move
-            addUpdateListener{val f=it.animatedValue as Float
-                old.alpha=1f-(f/.5f).coerceAtMost(1f);next.alpha=((f-.2f)/.8f).coerceIn(0f,1f);next.translationY=a.d(8)*(1f-f)
-                swap.layoutParams=swap.layoutParams.apply{height=(h0+(h1-h0)*f).toInt()}}
+        old.animate().translationX(-shift).alpha(0f).setDuration(MotionSpec.TAB_OUT).setInterpolator(MotionSpec.exit).start()
+        next.animate().translationX(0f).alpha(1f).setStartDelay(MotionSpec.TAB_IN_DELAY).setDuration(MotionSpec.TAB_IN).setInterpolator(MotionSpec.enter).start()
+        // the part finds its new height in the same time, so nothing under it jumps
+        swapAnim=ValueAnimator.ofFloat(0f,1f).apply{duration=MotionSpec.TAB_IN_DELAY+MotionSpec.TAB_IN;interpolator=MotionSpec.move
+            addUpdateListener{val f=it.animatedValue as Float;swap.layoutParams=swap.layoutParams.apply{height=(h0+(h1-h0)*f).toInt()}}
             addListener(object:android.animation.AnimatorListenerAdapter(){override fun onAnimationEnd(x:android.animation.Animator){
-                swap.removeView(old);next.alpha=1f;next.translationY=0f;swap.layoutParams=swap.layoutParams.apply{height=-2}}})
+                old.animate().cancel();swap.removeView(old);next.animate().cancel();next.alpha=1f;next.translationX=0f;swap.layoutParams=swap.layoutParams.apply{height=-2}}})
             start()}}
     // ───────────────────────── glass cards ─────────────────────────
     /** A big light numeral (counts up once when it appears); trailing words are set smaller and grey. */
