@@ -80,6 +80,7 @@ internal class ReaderNavigation(private val a:MainActivity,private val r:NativeR
  private val chipViews=mutableListOf<TextView>()
  private val chipAnimators=mutableMapOf<TextView,android.animation.ValueAnimator>()
  private val chipLabels=listOf("Все","Цитаты","Закладки")
+ private fun quiet()=Ui.press(a.light)
  private fun notebook(){
   // Filter chips are built once; selecting one only recolours them (no rebuild), and the list below fades in.
   chipViews.clear();val chips=a.line()
