@@ -343,6 +343,16 @@ internal class PageReader(private val a:MainActivity,override val book:JSONObjec
         return ReaderPanel.Page("Оформление",box,onReturn={refreshers.forEach{it()}})
     }
     /** A page in the «Страницы» grid: the picture as a card, ringed when it is the open page, a ribbon when bookmarked. */
+    /** A page picture cropped to fill [box] with round corners; without the picture a flat card of [flat]. */
+    private fun drawPage(c:Canvas,p:Paint,b:Bitmap?,box:RectF,r:Float,flat:Int){
+        c.save();c.clipPath(Path().apply{addRoundRect(box,r,r,Path.Direction.CW)})
+        if(b!=null){val s=maxOf(box.width()/b.width,box.height()/b.height);val bw=b.width*s;val bh=b.height*s
+            c.drawBitmap(b,null,RectF(box.centerX()-bw/2,box.centerY()-bh/2,box.centerX()+bw/2,box.centerY()+bh/2),p)}else{p.color=flat;c.drawRect(box,p)}
+        c.restore()}
+    /** The ring of the open page: a line of [ink] round the edge of its card, with a clear gap between it and the picture
+     *  (which is drawn inside it), so it reads on any picture and is never cut by what holds it. */
+    private fun drawRing(c:Canvas,p:Paint,w:Float,h:Float,r:Float,sw:Float,ink:Int){
+        p.style=Paint.Style.STROKE;p.strokeWidth=sw;p.color=ink;p.alpha=255;c.drawRoundRect(sw/2,sw/2,w-sw/2,h-sw/2,r,r,p);p.style=Paint.Style.FILL}
     private inner class GridThumb(val i:Int,private val marked:Boolean):View(a){
         private val p=Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG)
         init{importantForAccessibility=IMPORTANT_FOR_ACCESSIBILITY_NO}
@@ -350,10 +360,8 @@ internal class PageReader(private val a:MainActivity,override val book:JSONObjec
         override fun onDraw(c:Canvas){val r=a.d(6).toFloat();val w=width.toFloat();val h=height.toFloat()
             if(width<=0)return
             val b=bitmap(i,(width*2/3).coerceAtLeast(a.d(60))){invalidate()}
-            c.save();c.clipPath(Path().apply{addRoundRect(0f,0f,w,h,r,r,Path.Direction.CW)})
-            if(b!=null){val s=maxOf(w/b.width,h/b.height);val bw=b.width*s;c.drawBitmap(b,null,RectF((w-bw)/2,0f,(w+bw)/2,b.height*s),p)}else{p.color=Ui.pressed(a.light);c.drawRect(0f,0f,w,h,p)}
-            c.restore()
-            if(i==page){p.style=Paint.Style.STROKE;val sw=a.d(2).toFloat();p.strokeWidth=sw;p.color=a.fg;c.drawRoundRect(sw/2,sw/2,w-sw/2,h-sw/2,r,r,p);p.style=Paint.Style.FILL}
+            if(i==page){val sw=a.d(3).toFloat();val g=sw+a.d(3);drawRing(c,p,w,h,r+a.d(3),sw,a.fg);drawPage(c,p,b,RectF(g,g,w-g,h-g),r,Ui.pressed(a.light))}
+            else drawPage(c,p,b,RectF(0f,0f,w,h),r,Ui.pressed(a.light))
             if(marked){val x=w-a.d(20);val bw=a.d(13).toFloat();val bh=a.d(19).toFloat();p.color=a.fg
                 c.drawPath(Path().apply{moveTo(x,0f);lineTo(x+bw,0f);lineTo(x+bw,bh);lineTo(x+bw/2,bh-bw*.4f);lineTo(x,bh);close()},p)}}
     }
@@ -373,10 +381,10 @@ internal class PageReader(private val a:MainActivity,override val book:JSONObjec
             val x=left-stripScroll.scrollX;val shown=x+width>0&&x<stripScroll.width
             val b=if(shown)bitmap(i,a.d(76)){invalidate()} else cache.get(key(i,a.d(76)))
             p.alpha=if(on)255 else 190
-            c.save();c.clipPath(Path().apply{addRoundRect(0f,0f,w,h,r,r,Path.Direction.CW)})
-            if(b!=null){val s=maxOf(w/b.width,h/b.height);val bw=b.width*s;c.drawBitmap(b,null,RectF((w-bw)/2,0f,(w+bw)/2,b.height*s),p)}else{p.color=ReaderTint.comic(bgKey).card;c.drawRect(0f,0f,w,h,p)}
-            c.restore()
-            if(on){p.style=Paint.Style.STROKE;p.strokeWidth=a.d(2).toFloat()/scaleX;p.color=ink();p.alpha=255;val k=-a.d(3).toFloat()/scaleX;c.drawRoundRect(k,k,w-k,h-k,r-k,r-k,p);p.style=Paint.Style.FILL}}
+            val flat=ReaderTint.comic(bgKey).card
+            // the open page: its picture sits inside a ring that is part of the card (drawn within its bounds, so nothing cuts it)
+            if(on){val sw=a.d(5)/2f/scaleX;val g=sw+a.d(2)/scaleX;val keep=p.alpha;drawRing(c,p,w,h,r+a.d(2)/scaleX,sw,ink());p.alpha=keep;drawPage(c,p,b,RectF(g,g,w-g,h-g),r,flat)}
+            else drawPage(c,p,b,RectF(0f,0f,w,h),r,flat)}
     }
 
     /** One page at a time: neighbours slide in with the finger; pinch and double-tap zoom; taps at the edges turn. */
