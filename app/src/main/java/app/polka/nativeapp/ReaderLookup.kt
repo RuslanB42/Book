@@ -180,7 +180,7 @@ internal class LookupSheet(private val a:MainActivity,private val readerBg:Int,p
         body=a.column();val scroll=ScrollView(a).apply{isVerticalScrollBarEnabled=false;overScrollMode=View.OVER_SCROLL_NEVER;addView(body)}
         holder.addView(scroll,LinearLayout.LayoutParams(-1,-2,1f))
         val lp=FrameLayout.LayoutParams(-1,-2,Gravity.BOTTOM).apply{setMargins(a.d(8),a.d(80),a.d(8),a.d(8))}
-        root.addView(holder,lp);root.addView(SheetGrip(a,holder,readerBg){1f},SheetGrip.params(a));dlg.setContentView(root)
+        root.addView(holder,lp);root.addView(SheetGrip(a,holder,{readerBg}){1f},SheetGrip.params(a));dlg.setContentView(root)
         dlg.window?.let{w->w.setBackgroundDrawable(android.graphics.drawable.ColorDrawable(0));w.clearFlags(WindowManager.LayoutParams.FLAG_DIM_BEHIND);w.setLayout(-1,-1);w.setWindowAnimations(0)
             ReaderWindow.configure(w,true,readerBg);if(Build.VERSION.SDK_INT>=30)w.attributes=w.attributes.apply{setFitInsetsTypes(0);setFitInsetsSides(0)}}
         SafeArea.bind(root){i->val s=SafeArea.content(i,false);lp.bottomMargin=a.d(8)+s.bottom;lp.topMargin=a.d(80)+s.top;lp.leftMargin=a.d(8)+s.left;lp.rightMargin=a.d(8)+s.right;holder.layoutParams=lp}

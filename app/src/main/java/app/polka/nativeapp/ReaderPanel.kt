@@ -4,7 +4,6 @@ import android.animation.AnimatorListenerAdapter
 import android.animation.ValueAnimator
 import android.graphics.RenderEffect
 import android.graphics.Shader
-import android.graphics.drawable.GradientDrawable
 import android.view.Gravity
 import android.view.MotionEvent
 import android.view.View
@@ -89,7 +88,7 @@ internal class ReaderPanel(private val a:MainActivity,private val surface:Linear
     fun room():Int=cap()-a.d(Size.HEADER+12)
     /** The room above the panel's rows: most of the screen, or — expanded — everything below the top bar. */
     private fun cap():Int{val host=surface.parent as? View;val h=host?.height?.takeIf{it>0}?:a.root.height
-        return if(expanded)h-a.d(52) else h*58/100}
+        return if(expanded)h-a.d(66) else h*58/100}
     /** The colour under the panel's rows (for fades at a scrolling edge). */
     val color get()=a.readerTint?.panel?:a.sheetColor
 
@@ -98,10 +97,10 @@ internal class ReaderPanel(private val a:MainActivity,private val surface:Linear
         val ink=a.fg
         // the one window head, as on every sheet: «‹» on the left (a chevron down for a page that closes to the reader's rows), the title centred on the whole panel
         if(page.title!=null){(page.right?.parent as? ViewGroup)?.removeView(page.right)
-            box.addView(grabber(),LinearLayout.LayoutParams(-1,a.d(18)))
+            ensureGrip()
             val head=a.windowHead(page.title,false,ink,Ui.fill(a.light),{back()},page.right,down=root)
             head.setOnTouchListener(drag(false))
-            box.addView(head,LinearLayout.LayoutParams(-1,a.d(Size.HEADER)).apply{leftMargin=-a.d(4);rightMargin=-a.d(4);bottomMargin=a.d(12)})}
+            box.addView(head,LinearLayout.LayoutParams(-1,a.d(Size.HEADER)).apply{leftMargin=-a.d(4);rightMargin=-a.d(4);topMargin=a.d(8);bottomMargin=a.d(12)})}
         (page.content.parent as? ViewGroup)?.removeView(page.content)
         box.addView(page.content,LinearLayout.LayoutParams(-1,-2))
         box.measure(View.MeasureSpec.makeMeasureSpec(stageWidth(),View.MeasureSpec.EXACTLY),View.MeasureSpec.makeMeasureSpec(0,View.MeasureSpec.UNSPECIFIED))
@@ -114,10 +113,12 @@ internal class ReaderPanel(private val a:MainActivity,private val surface:Linear
     }
 
     /** The grabber over a page's head: a short pill; a tap or a drag opens the page to the whole reader and back. */
-    private fun grabber():View=FrameLayout(a).apply{isClickable=true;isFocusable=true;contentDescription="Развернуть на весь экран"
-        addView(View(a).apply{background=GradientDrawable().apply{setColor(Ui.alpha(a.fg,0x59));cornerRadius=a.d(2).toFloat()}},FrameLayout.LayoutParams(a.d(36),a.d(4),Gravity.CENTER))
-        setOnTouchListener(drag(true))
-        setOnClickListener{setExpanded(!expanded)}}
+    private var grip:SheetGrip?=null
+    /** The grabber floats above the panel's top edge, outside the panel, over the reader's page; only a page has one. */
+    private fun ensureGrip(){if(grip!=null)return;val host=surface.parent as? ViewGroup?:return
+        grip=SheetGrip(a,surface,{a.bg}){if(depth>0)surface.alpha else 0f}.apply{isClickable=true;isFocusable=true;contentDescription="Развернуть на весь экран"
+            setOnTouchListener(drag(true));setOnClickListener{setExpanded(!expanded)}}
+        host.addView(grip,SheetGrip.params(a,34))}
 
     /** A drag up opens the page to the whole reader, a drag down brings it back; a tap ([tap]) toggles it. */
     private fun drag(tap:Boolean):View.OnTouchListener{var y0=0f
