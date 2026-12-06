@@ -353,7 +353,7 @@ internal class LookupSheet(private val a:MainActivity,private val readerBg:Int,p
             if(v>0f){p.color=a.fg;c.drawRoundRect(0f,0f,maxOf(height.toFloat(),width*v),height.toFloat(),r,r,p)}}}
     private inner class DragRoot:FrameLayout(a){
         private var y0=0f;private var x0=0f;private var dragging=false;private var vt:VelocityTracker?=null
-        private fun inSheet(x:Float,y:Float):Boolean{val r=Rect();holder.getGlobalVisibleRect(r);return r.contains(x.toInt(),y.toInt())}
+        private fun inSheet(x:Float,y:Float):Boolean{val r=Rect();holder.getGlobalVisibleRect(r);r.top-=a.d(28) /* the grabber above the sheet drags it too */;return r.contains(x.toInt(),y.toInt())}
         private fun scrolledTop():Boolean{val s=holder.getChildAt(1) as? ScrollView;return s==null||s.scrollY==0}
         override fun onInterceptTouchEvent(e:MotionEvent):Boolean{when(e.actionMasked){
             MotionEvent.ACTION_DOWN->{x0=e.rawX;y0=e.rawY;dragging=false;vt?.recycle();vt=VelocityTracker.obtain();vt?.addMovement(e)}

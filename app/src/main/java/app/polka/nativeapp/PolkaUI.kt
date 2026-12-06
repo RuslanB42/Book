@@ -258,7 +258,7 @@ class PolkaSheetBuilder(private val a:MainActivity) {
                     MotionEvent.ACTION_MOVE -> {motion?.snap(((grabbed+e.rawY-down)/box.height.coerceAtLeast(1)).coerceIn(0f,1f))}
                     MotionEvent.ACTION_UP,MotionEvent.ACTION_CANCEL -> { val dy=box.translationY; val speed=dy/maxOf(1,e.eventTime-downAt); if(e.actionMasked==MotionEvent.ACTION_UP && (dy>a.d(120) || speed>.6f*a.resources.displayMetrics.density)) dismiss() else {motion?.snap(dy/box.height.coerceAtLeast(1));if(a.reducedMotion)motion?.snap(0f)else motion?.to(0f)} }
                 }; true }
-                head.setOnTouchListener(drag);frame.drag=drag;box.addOnAttachStateChangeListener(object:View.OnAttachStateChangeListener{override fun onViewAttachedToWindow(v:View){};override fun onViewDetachedFromWindow(v:View){motion?.stop()}})
+                head.setOnTouchListener(drag);frame.grip.setOnTouchListener(drag);frame.drag=drag;box.addOnAttachStateChangeListener(object:View.OnAttachStateChangeListener{override fun onViewAttachedToWindow(v:View){};override fun onViewDetachedFromWindow(v:View){motion?.stop()}})
             }
         }
         sheet.setCancelable(cancel); sheet.setCanceledOnTouchOutside(cancel); sheet.show(); prepareKeyboard(sheet); if(a.immersiveSheets&&a.reader==null)ReaderWindow.configure(sheet.window!!,true,a.bg); if(a.reader!=null){ReaderWindow.configure(sheet.window!!,true,a.bg);sheet.setOnDismissListener{if(a.reader!=null)ReaderWindow.configure(a.window,true,a.bg)}}; return sheet
@@ -280,7 +280,7 @@ internal class PolkaSheetFrame(private val a:MainActivity,internal val panel:Lin
      *  list under it can scroll up), the touch becomes the sheet's drag and the content under it gets a cancel. */
     override fun dispatchTouchEvent(e:MotionEvent):Boolean{val d=drag?:return super.dispatchTouchEvent(e)
         when(e.actionMasked){
-            MotionEvent.ACTION_DOWN->{dragging=false;val r=android.graphics.Rect();panel.getGlobalVisibleRect(r);if(!wide)r.top-=a.d(30) // (the grabber floats above the sheet and drags it too)
+            MotionEvent.ACTION_DOWN->{dragging=false;val r=android.graphics.Rect();panel.getGlobalVisibleRect(r);if(!wide)r.top-=a.d(28) // (the grabber floats above the sheet and drags it too)
                 watching=r.contains(e.rawX.toInt(),e.rawY.toInt())&&!scrollsUp(panel,e.rawX.toInt(),e.rawY.toInt());dy0=e.rawY;dx0=e.rawX}
             MotionEvent.ACTION_MOVE->if(watching&&!dragging){val dy=e.rawY-dy0;val dx=e.rawX-dx0
                 if(dy<-slop||kotlin.math.abs(dx)>slop&&kotlin.math.abs(dx)>dy)watching=false
@@ -292,7 +292,7 @@ internal class PolkaSheetFrame(private val a:MainActivity,internal val panel:Lin
         return super.dispatchTouchEvent(e)}
     internal val shade=View(a).apply{setBackgroundColor(Ui.scrim(a.light))}
     private var safe=androidx.core.graphics.Insets.NONE
-    private val grip=SheetGrip(a,panel,null){shade.alpha}
+    internal val grip=SheetGrip(a,panel,null){shade.alpha}
     init {
         addView(shade,LayoutParams(-1,-1))
         clipChildren=true;clipToPadding=false
@@ -317,7 +317,7 @@ internal class PolkaSheetFrame(private val a:MainActivity,internal val panel:Lin
         val w=MeasureSpec.getSize(widthSpec);val h=MeasureSpec.getSize(heightSpec)
         setMeasuredDimension(w,h)
         shade.measure(MeasureSpec.makeMeasureSpec(w,MeasureSpec.EXACTLY),MeasureSpec.makeMeasureSpec(h,MeasureSpec.EXACTLY))
-        if(grip.parent===this)grip.measure(MeasureSpec.makeMeasureSpec(a.d(56),MeasureSpec.EXACTLY),MeasureSpec.makeMeasureSpec(a.d(18),MeasureSpec.EXACTLY))
+        if(grip.parent===this)grip.measure(MeasureSpec.makeMeasureSpec(a.d(56),MeasureSpec.EXACTLY),MeasureSpec.makeMeasureSpec(a.d(28),MeasureSpec.EXACTLY))
         val panelWidth=if(wide)minOf(a.d(540),(w-safe.left-safe.right-a.d(32)).coerceAtLeast(1))else w
         val available=(h-safe.top-a.d(48)-(if(wide)safe.bottom+a.d(24)else 0)).coerceAtLeast(1)
         panel.measure(MeasureSpec.makeMeasureSpec(panelWidth,MeasureSpec.EXACTLY),MeasureSpec.makeMeasureSpec(available,if(tall)MeasureSpec.EXACTLY else MeasureSpec.AT_MOST))

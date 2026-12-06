@@ -199,7 +199,7 @@ internal class QuoteColorSheet(private val a:MainActivity,private val readerBg:I
     /** Pull the panel down to close it (the pickers keep their own drags). */
     private inner class DragRoot:FrameLayout(a){
         private var y0=0f;private var x0=0f;private var dragging=false;private var vt:VelocityTracker?=null
-        private fun inSheet(x:Float,y:Float):Boolean{val r=Rect();holder.getGlobalVisibleRect(r);return r.contains(x.toInt(),y.toInt())}
+        private fun inSheet(x:Float,y:Float):Boolean{val r=Rect();holder.getGlobalVisibleRect(r);r.top-=a.d(28) /* the grabber above the sheet drags it too */;return r.contains(x.toInt(),y.toInt())}
         override fun onInterceptTouchEvent(e:MotionEvent):Boolean{when(e.actionMasked){
             MotionEvent.ACTION_DOWN->{x0=e.rawX;y0=e.rawY;dragging=false;vt?.recycle();vt=VelocityTracker.obtain();vt?.addMovement(e)}
             MotionEvent.ACTION_MOVE->{vt?.addMovement(e);val dy=e.rawY-y0;val dx=e.rawX-x0

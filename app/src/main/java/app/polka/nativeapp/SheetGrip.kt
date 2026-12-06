@@ -25,10 +25,10 @@ internal class SheetGrip(private val a:MainActivity,private val panel:View,priva
         visibility=if(shown&&alpha>0f)VISIBLE else INVISIBLE
         return true}
     override fun onDraw(c:Canvas){
-        val w=a.d(36).toFloat();val h=a.d(4).toFloat();val x=(width-w)/2f;val y=height-a.d(10)-h
+        val w=a.d(36).toFloat();val h=a.d(4).toFloat();val x=(width-w)/2f;val y=height-a.d(6)-h
         bar.set(x,y,x+w,y+h);c.drawRoundRect(bar,h/2f,h/2f,paint)}
     companion object{
-        /** The view's size: the pill plus the gap under it (10 dp) and a little room above. */
-        fun params(a:MainActivity,height:Int=18)=android.widget.FrameLayout.LayoutParams(a.d(56),a.d(height),android.view.Gravity.TOP or android.view.Gravity.CENTER_HORIZONTAL)
+        /** The view's size: the pill plus the gap under it (6 dp) and room above that is also the grip's touch area. */
+        fun params(a:MainActivity,height:Int=28)=android.widget.FrameLayout.LayoutParams(a.d(56),a.d(height),android.view.Gravity.TOP or android.view.Gravity.CENTER_HORIZONTAL)
     }
 }
