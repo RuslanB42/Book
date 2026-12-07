@@ -23,12 +23,15 @@ internal object JustifiedGeometry {
         return if(o<end||o<=start)l.getPrimaryHorizontal(o) else l.getPrimaryHorizontal(o-1)+tv.paint.measureText(l.text,o-1,o)
     }
     private fun spacesIn(t:CharSequence,from:Int,to:Int):Int{var n=0;for(i in from until to)if(t[i]==' '||t[i]=='\u00a0')n++;return n}
+    /** The spaces Android itself widens when it justifies a line: plain and ideographic ones only. A no-break space
+     *  (the one after a dialogue dash, say) keeps its width, so counting it moved every mark on such a line. */
+    private fun stretchableIn(t:CharSequence,from:Int,to:Int):Int{var n=0;for(i in from until to)if(t[i]==' '||t[i]=='\u3000')n++;return n}
     /** Widening per space on a justified line, computed from text widths alone (not from platform positions, which
      *  include the widening on some Android versions and not on others). */
     private fun extraPerSpace(tv:TextView,l:Layout,line:Int):Float{
         if(!justified(tv,l,line))return 0f
         val t=l.text;val start=l.getLineStart(line);val vis=visibleEnd(l,line);if(vis<=start)return 0f
-        val spaces=spacesIn(t,start,vis);if(spaces==0)return 0f
+        val spaces=stretchableIn(t,start,vis);if(spaces==0)return 0f
         var natural=Layout.getDesiredWidth(t,start,vis,tv.paint)
         val end=l.getLineEnd(line);if(vis==end&&end<t.length&&t[end-1].isLetter()&&t[end].isLetter())natural+=tv.paint.measureText("-")
         val left=l.getPrimaryHorizontal(start)
@@ -66,7 +69,7 @@ internal object JustifiedGeometry {
         stretchOf(l,line)?.let{return stretchedX(tv,l,line,o,it)}
         val extra=extraPerSpace(tv,l,line);if(extra==0f)return natural(tv,l,line,o)
         val t=l.text;val start=l.getLineStart(line);val vis=visibleEnd(l,line);val upto=o.coerceIn(start,vis)
-        return l.getPrimaryHorizontal(start)+Layout.getDesiredWidth(t,start,upto,tv.paint)+extra*spacesIn(t,start,upto)
+        return l.getPrimaryHorizontal(start)+Layout.getDesiredWidth(t,start,upto,tv.paint)+extra*stretchableIn(t,start,upto)
     }
     fun x(tv:TextView,l:Layout,o:Int):Float{val line=l.getLineForOffset(o.coerceIn(0,l.text.length));return x(tv,l,line,o)}
     /** Offset whose drawn position is nearest to [px] on [line]. */
