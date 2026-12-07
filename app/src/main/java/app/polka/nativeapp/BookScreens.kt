@@ -40,10 +40,10 @@ fun MainActivity.metadataEditor(book:JSONObject) {
         if(key=="title"||key=="authors")input.addTextChangedListener(object:android.text.TextWatcher{override fun beforeTextChanged(s:CharSequence?,a:Int,b:Int,d:Int){};override fun onTextChanged(s:CharSequence?,a:Int,b:Int,d:Int){};override fun afterTextChanged(s:android.text.Editable?){val v=s?.toString().orEmpty();if(key=="title")preview.put("title",v) else preview.put("authors",JSONArray(v.split(Regex("[,;]")).map{it.trim()}.filter{it.isNotBlank()}));c.invalidate()}})
         cell.addView(input);parent.addView(cell,lp);fields[key]=input;return input
     }
-    fun section(title:String){space(box,20);box.addView(text(title.uppercase(),Type.CAPTION,muted,true).apply{letterSpacing=.06f;setPadding(d(4),0,0,0)});space(box,8)}
-    section("Книга")
+    fun gap()=space(box,16)
+    gap()
     val main=card();field(main,"title","Название","Как называется книга");divider(main);field(main,"authors","Авторы","Через запятую");box.addView(main)
-    section("Серия")
+    gap()
     val serie=card();val row=line().apply{gravity=Gravity.TOP};field(row,"series","Серия","Название серии",lp=LinearLayout.LayoutParams(0,-2,1f));row.addView(View(this).apply{setBackgroundColor(Ui.line(light))},LinearLayout.LayoutParams(1,-1).apply{setMargins(d(12),d(10),d(12),d(10))});field(row,"seriesNo","Номер","—",lp=LinearLayout.LayoutParams(d(72),-2));serie.addView(row);box.addView(serie)
     // the series as tags under the fields: the one read from the title first (for an issue that has none yet), then the
     // library's series (of comics first for a comic), narrowed down as the name is typed; a tap puts it in, with its
@@ -71,7 +71,7 @@ fun MainActivity.metadataEditor(book:JSONObject) {
             cell.visibility=if(tags.childCount>0)View.VISIBLE else View.GONE}
         seriesIn.addTextChangedListener(object:android.text.TextWatcher{override fun beforeTextChanged(s:CharSequence?,a:Int,b:Int,c:Int){};override fun onTextChanged(s:CharSequence?,a:Int,b:Int,c:Int){};override fun afterTextChanged(s:android.text.Editable?){fill()}})
         fill()}
-    section("Подробности")
+    gap()
     val more=card();
     // the genres as tags: every genre there is (and the library's own), the book's are lit; a tap adds or takes one off
     val raw=book.optJSONArray("genres")?.strings().orEmpty()
@@ -83,7 +83,7 @@ fun MainActivity.metadataEditor(book:JSONObject) {
         names.forEach{n->tags.addView(ReviewChip(this,n,n in had){chip->if(chip.selectedNow){if(n !in chosen)chosen.add(n)}else chosen.remove(n)})}
         cell.addView(tags,LinearLayout.LayoutParams(-1,-2).apply{topMargin=d(10)});more.addView(cell)}
     divider(more);field(more,"lang","Язык","ru, en…");box.addView(more)
-    section("Описание")
+    gap()
     val about=card();field(about,"annotation","Аннотация","О чём эта книга",true);box.addView(about)
     val error=text("",Type.SECONDARY,Ui.danger(light)).apply{visibility=View.GONE;setPadding(d(4),d(10),0,0)}; box.addView(error)
     var sheet:AlertDialog?=null
@@ -95,7 +95,7 @@ fun MainActivity.metadataEditor(book:JSONObject) {
         if(chosen.toSet()!=had.toSet())updated.put("genres",JSONArray(raw.filter{Genres.name(it) in chosen}+chosen.filter{n->raw.none{Genres.name(it)==n}}))
         preview.optJSONObject("cover")?.let{ if(it.toString()!=book.optJSONObject("cover")?.toString()) updated.put("cover",it).put("coverChanged",true) }
         updated.put("modifiedAt",System.currentTimeMillis()); saveBook(updated) { sheet?.dismiss() }
-    },LinearLayout.LayoutParams(-1,d(52)))
+    }.apply{elevation=d(16).toFloat();noNativeShadow(this)},LinearLayout.LayoutParams(-1,d(52))) // above the cards (they are raised): their drawn shade must not fall on it
     sheet=dialog().setTitle("Данные книги").setView(box).setTall(true).show()
 }
 /** What can be done with a book: as a sheet (from the library), or as the «⋯» menu of its card (without «О книге»,

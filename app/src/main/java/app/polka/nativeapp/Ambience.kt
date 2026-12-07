@@ -214,7 +214,8 @@ internal class AmbienceSheet(private val a:MainActivity){
         Ambience.builtIn.chunked(2).forEachIndexed{ri,pair->val row=a.line().apply{clipChildren=false;clipToPadding=false}
             pair.forEachIndexed{i,s->val t=Tile(s);tiles.add(t);t.setOnClickListener{toggle(s.key)};a.press(t);row.addView(t,LinearLayout.LayoutParams(0,a.d(104),1f).apply{if(i>0)leftMargin=a.d(2)})}
             sheet.addView(row,LinearLayout.LayoutParams(-1,-2).apply{leftMargin=-a.d(4);rightMargin=-a.d(4);if(ri>0)topMargin=a.d(2)})}
-        sheet.addView(VolumeBar(),LinearLayout.LayoutParams(-1,a.d(50)).apply{topMargin=a.d(10)})
+        // the app's own slider (as for the screen's brightness), a speaker at each end
+        sheet.addView(ThinSlider(a,0f,1f,0f,Ambience.volume(a),null,pill=true,volume=true){v,done->Ambience.setVolume(a,v,done)}.apply{contentDescription="Громкость"},LinearLayout.LayoutParams(-1,a.d(50)).apply{topMargin=a.d(10)})
         sheet.addView(a.text("СВОИ ЗВУКИ",Type.CAPTION,a.muted,true).apply{letterSpacing=.06f},LinearLayout.LayoutParams(-2,-2).apply{topMargin=a.d(18);bottomMargin=a.d(10);leftMargin=a.d(4)})
         mineBox=a.column();sheet.addView(mineBox,LinearLayout.LayoutParams(-1,-2))
         val add=a.line().apply{gravity=Gravity.CENTER;isClickable=true;a.press(this);contentDescription="Добавить свой звук"
@@ -222,7 +223,6 @@ internal class AmbienceSheet(private val a:MainActivity){
             addView(a.text("＋",Type.TITLE,a.fg,true));addView(a.text("Добавить свой звук",Type.TEXT,a.fg,true).apply{setPadding(a.d(8),0,0,0)})
             setOnClickListener{a.pickSound{o->buildMine(o.str("id"));toggle(Ambience.CUSTOM+o.str("id"))}}}
         sheet.addView(add,LinearLayout.LayoutParams(-1,a.d(50)))
-        sheet.addView(a.text("MP3, M4A, OGG или WAV с телефона",Type.CAPTION,a.muted).apply{gravity=Gravity.CENTER},LinearLayout.LayoutParams(-1,-2).apply{topMargin=a.d(8)})
         buildMine(null)
     }
 
@@ -292,34 +292,5 @@ internal class AmbienceSheet(private val a:MainActivity){
         fun refresh(animate:Boolean){val now=Ambience.key==key;val motion=animate&&!reduced
             bars.visibility=if(now)View.VISIBLE else View.INVISIBLE;bars.set(now&&Ambience.playing,motion&&now&&chosen==false)
             if(chosen!=now){bg.setStroke(if(now)a.d(2) else 0,a.fg);if(motion&&now){scaleX=.97f;scaleY=.97f;animate().scaleX(1f).scaleY(1f).setDuration(Motion.EMPHASIS).setInterpolator(Motion.expand.interpolator).start()}};chosen=now}
-    }
-    /** Volume as a capsule like «Размер» in the text settings: a bright fill grows from the left, and the speaker,
-     *  «Громкость» and the number are drawn twice — dark over the fill, light over the track — so they always read. */
-    private inner class VolumeBar:View(a){
-        private val p=Paint(Paint.ANTI_ALIAS_FLAG);private var v=Ambience.volume(a);private var shown=v;private var glide:ValueAnimator?=null
-        private val speaker=Path().apply{moveTo(4f,9.5f);lineTo(4f,14.5f);lineTo(7.5f,14.5f);lineTo(12f,18f);lineTo(12f,6f);lineTo(7.5f,9.5f);close()}
-        init{isClickable=true;contentDescription="Громкость"}
-        override fun onTouchEvent(e:MotionEvent):Boolean{when(e.actionMasked){
-            MotionEvent.ACTION_DOWN->{parent?.requestDisallowInterceptTouchEvent(true);press(true);set(e.x,false,true)}
-            MotionEvent.ACTION_MOVE->set(e.x,false,false)
-            MotionEvent.ACTION_UP,MotionEvent.ACTION_CANCEL->{press(false);set(e.x,true,false)}};return true}
-        private fun press(on:Boolean){}
-        /** A tap jumps there smoothly; dragging follows the finger. */
-        private fun set(x:Float,done:Boolean,tap:Boolean){v=(x/width).coerceIn(0f,1f);Ambience.setVolume(a,v,done)
-            glide?.cancel();if(tap&&!reduced){glide=ValueAnimator.ofFloat(shown,v).apply{duration=Motion.STANDARD;interpolator=MotionSpec.enter;addUpdateListener{shown=it.animatedValue as Float;invalidate()};start()}}else{shown=v;invalidate()}}
-        override fun onDraw(c:Canvas){val w=width.toFloat();val h=height.toFloat();val r=h/2;val dk=a.d(1).toFloat()
-            p.style=Paint.Style.FILL;p.shader=null;p.color=Ui.fill(a.light);c.drawRoundRect(0f,0f,w,h,r,r,p)
-            val fx=w*shown
-            p.shader=null;p.color=SliderInk.fill(a);SliderInk.fillTo(c,p,w,h,fx)
-            val onFill=Ui.knobOn(a.light);val onTrack=a.fg
-            fun content(ink:Int,value:Int){p.color=ink
-                c.save();c.translate(dk*17,h/2-dk*9);c.scale(dk*18/24f,dk*18/24f);p.style=Paint.Style.STROKE;p.strokeWidth=1.9f;p.strokeJoin=Paint.Join.ROUND;p.strokeCap=Paint.Cap.ROUND
-                c.drawPath(speaker,p);if(shown>.01f)c.drawArc(10.5f,8.5f,17f,15.5f,-55f,110f,false,p);if(shown>.5f)c.drawArc(11f,5.5f,21f,18.5f,-55f,110f,false,p);c.restore();p.style=Paint.Style.FILL
-                p.textSize=Type.TEXT*a.resources.displayMetrics.scaledDensity;p.typeface=PolkaFonts.sans(500);c.drawText("Громкость",dk*44,h/2+dk*5,p)
-                p.typeface=PolkaFonts.sans(600);p.textSize=Type.TEXT*a.resources.displayMetrics.scaledDensity;p.textAlign=Paint.Align.RIGHT;c.drawText("$value",w-dk*20,h/2+dk*5,p);p.textAlign=Paint.Align.LEFT}
-            val value=(shown*100).roundToIntSafe()
-            c.save();c.clipRect(fx,0f,w,h);content(onTrack,value);c.restore()
-            c.save();c.clipRect(0f,0f,fx,h);content(onFill,value);c.restore()}
-        private fun Float.roundToIntSafe()=kotlin.math.round(this).toInt()
     }
 }

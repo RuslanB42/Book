@@ -258,7 +258,7 @@ internal class SizeStepper(private val a:MainActivity,start:Int,private val chan
 /** A thin slider: a 4 dp track filled in the text colour up to a round white knob; [pill]: on its own capsule with a
  *  small sun at the start and a big one at the end (brightness). [step] 0 is smooth; otherwise it settles on whole
  *  steps with a tick on each, and catches on [default] (shown as a small mark on the track). */
-internal class ThinSlider(private val a:MainActivity,private val from:Float,private val to:Float,private val step:Float,start:Float,private val default:Float?,private val pill:Boolean=false,private val change:(Float,Boolean)->Unit):View(a){
+internal class ThinSlider(private val a:MainActivity,private val from:Float,private val to:Float,private val step:Float,start:Float,private val default:Float?,private val pill:Boolean=false,private val volume:Boolean=false,private val change:(Float,Boolean)->Unit):View(a){
     var value=snap(start);private set
     var dim=false;set(v){field=v;invalidate()}
     var onGrab:((Boolean)->Unit)?=null
@@ -290,7 +290,7 @@ internal class ThinSlider(private val a:MainActivity,private val from:Float,priv
     override fun onDraw(c:Canvas){val h=height.toFloat();val w=width.toFloat();val cy=h/2
         if(pill){p.style=Paint.Style.FILL;p.color=Ui.fill(a.light);c.drawRoundRect(0f,0f,w,h,h/2,h/2,p)
             val muted=Ui.ink2(a.light)
-            sun(c,16*d+8*d,cy,false,muted);sun(c,w-16*d-10*d,cy,true,a.fg)}
+            if(volume){speaker(c,16*d+8*d,cy,false,muted);speaker(c,w-16*d-10*d,cy,true,a.fg)}else{sun(c,16*d+8*d,cy,false,muted);sun(c,w-16*d-10*d,cy,true,a.fg)}}
         val x0=left;val x1=right;val to=at()
         if(knob.x.isNaN()||a.reducedMotion)knob.snap(to)else if(knob.away(to)&&!running){running=true;knob.wake();postOnAnimation(frame)}
         val fx=knob.x
@@ -300,6 +300,12 @@ internal class ThinSlider(private val a:MainActivity,private val from:Float,priv
         val kr=(if(pill)10f else 11f)*d*(1f+.12f*press);knob.r=kr
         FloatShade.draw(c,a,RectF(fx-kr,cy-kr,fx+kr,cy+kr),kr,a.light,lift=Lift.TOUCH)
         p.color=Color.WHITE;knob.draw(c,cy,p)}
+    private val cone=Path().apply{moveTo(-8f,-3f);lineTo(-8f,3f);lineTo(-4f,3f);lineTo(1f,7f);lineTo(1f,-7f);lineTo(-4f,-3f);close()}
+    /** A speaker, centred on [cx]: quiet (no waves) at the start, loud (two waves) at the end. */
+    private fun speaker(c:Canvas,cx:Float,cy:Float,big:Boolean,ink:Int){p.color=ink;p.strokeJoin=Paint.Join.ROUND;p.style=Paint.Style.STROKE;p.strokeWidth=1.6f
+        c.save();c.translate(cx-(if(big)1f else 0f)*d,cy);c.scale(d*.85f,d*.85f);c.drawPath(cone,p)
+        if(big){c.drawArc(-1f,-4.5f,8f,4.5f,-55f,110f,false,p);c.drawArc(-1f,-8f,12f,8f,-55f,110f,false,p)}
+        c.restore();p.style=Paint.Style.FILL}
     private fun sun(c:Canvas,cx:Float,cy:Float,big:Boolean,ink:Int){p.color=ink;p.style=Paint.Style.FILL;c.drawCircle(cx,cy,(if(big)3.6f else 2.9f)*d,p)
         p.style=Paint.Style.STROKE;p.strokeWidth=(if(big)1.6f else 1.4f)*d;val r0=(if(big)6.5f else 5.2f)*d;val r1=(if(big)9f else 6.9f)*d
         for(i in 0 until 8){val t=Math.PI*i/4;c.drawLine(cx+(cos(t)*r0).toFloat(),cy+(sin(t)*r0).toFloat(),cx+(cos(t)*r1).toFloat(),cy+(sin(t)*r1).toFloat(),p)};p.style=Paint.Style.FILL}
