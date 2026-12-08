@@ -24,7 +24,7 @@ internal class Alert(private val a:MainActivity,private val title:String,private
     private val reduced get()=a.reducedMotion
 
     fun show():Alert{
-        val d=Dialog(a,android.R.style.Theme_Translucent_NoTitleBar);dialog=d
+        val d=Dialog(a,R.style.PolkaSheetTheme);dialog=d
         val root=FrameLayout(a).apply{setBackgroundColor(Ui.scrim(light));isClickable=true;setOnClickListener{close()}}
         val card=a.column().apply{background=a.shape(Ui.sheet(light),Radius.R28);setPadding(a.d(20),a.d(24),a.d(20),a.d(16));isClickable=true
             elevation=a.d(24).toFloat()}
@@ -38,9 +38,14 @@ internal class Alert(private val a:MainActivity,private val title:String,private
         val side=a.d(24)
         root.addView(card,FrameLayout.LayoutParams(-1,-2,Gravity.CENTER).apply{leftMargin=side;rightMargin=side})
         d.setContentView(root)
-        d.window?.let{w->w.setLayout(ViewGroup.LayoutParams.MATCH_PARENT,ViewGroup.LayoutParams.MATCH_PARENT);w.setBackgroundDrawable(ColorDrawable(Color.TRANSPARENT))
-            androidx.core.view.WindowCompat.setDecorFitsSystemWindows(w,false);w.statusBarColor=Color.TRANSPARENT;w.navigationBarColor=Color.TRANSPARENT
-            w.setWindowAnimations(0)}
+        // the same window as the app's sheets: over the whole screen, the system bars as in the app (transparent, over the
+        // content, or hidden in the reader); a plain dialog window left black bands under the status and the gesture bars
+        d.window?.let{w->
+            ReaderWindow.configure(w,a.reader!=null||a.immersiveSheets,a.bg)
+            w.decorView.setPadding(0,0,0,0)
+            if(android.os.Build.VERSION.SDK_INT>=30)w.attributes=w.attributes.apply{setFitInsetsTypes(0);setFitInsetsSides(0)}
+            w.setBackgroundDrawable(ColorDrawable(Color.TRANSPARENT));w.clearFlags(android.view.WindowManager.LayoutParams.FLAG_DIM_BEHIND)
+            w.setWindowAnimations(0);w.addFlags(android.view.WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN);w.setGravity(Gravity.FILL);w.setLayout(-1,-1)}
         d.setOnCancelListener{close()}
         d.show()
         if(destructive||details!=null)root.haptic(a,Haptic.REJECT)
