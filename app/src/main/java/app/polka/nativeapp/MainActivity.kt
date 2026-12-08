@@ -109,7 +109,7 @@ class MainActivity : Activity() {
     internal var shelvesTopBarLabel:TextView?=null
     internal var shelfReorder:ShelfReorder?=null
     var sort = "manual"
-    private var importDialog: Notice? = null
+    internal var importDialog: Notice? = null
     /** Books deleted a moment ago that can still be brought back («Вернуть»): hidden, removed when the notice goes. */
     internal val pendingDeletes=mutableSetOf<String>()
     /** Books deleted while one «Книга удалена» notice is up: they share it (one «Вернуть» brings them all back). */
@@ -723,6 +723,7 @@ class MainActivity : Activity() {
         if(requestCode==21 && resultCode!=RESULT_OK) notePhotosPicked=null
         if(resultCode!=RESULT_OK || data==null) return; if(!bootFinished) { pendingActivityResult=Triple(requestCode,resultCode,data); return }
         when(requestCode) {
+            WatchedFolder.REQUEST -> data.data?.let { WatchedFolder.set(this,it) }
             21 -> { val uris=data.clipData?.let { c -> (0 until c.itemCount).map { c.getItemAt(it).uri } } ?: listOfNotNull(data.data)
                 NotePhotos.received(this) { uris.take(NotePhotos.MAX).mapNotNull { u -> runCatching { readLimited(u) }.getOrNull()?.takeIf { it.size<=40*1024*1024 } } } }
             20 -> data.data?.let { uri -> val done=authorPhotoPicked ?: return; authorPhotoPicked=null; var bytes:ByteArray?=null
@@ -755,8 +756,8 @@ class MainActivity : Activity() {
     }
     @Deprecated("Back dispatcher") override fun onBackPressed() { when { bookClosing -> Unit; noteFocus!=null -> noteFocus?.finish(); buttonMenu!=null -> buttonMenu?.close(); goalRoad!=null -> goalRoad?.back(); tierList!=null && bookDetailSheet?.isShowing!=true -> tierList?.back(); addMenu!=null -> addMenu?.close(); shelvesEditing && reader==null -> { shelvesTopBarLabel?.performClick() }; bookCalendar?.isShowing==true -> bookCalendar?.dismiss(); shelfReorder!=null -> { shelfReorder?.cancel();flushDeferredRender() };bookDetailSheet?.isShowing==true -> bookDetailSheet?.dismiss();wordPage!=null -> closeWord(); settingsPage!=null -> closeSettings(); profileOverlay!=null -> dismissProfile(); reader?.panelBack()==true -> Unit; reader!=null -> closeReader(); searchOpen || query.isNotBlank() -> librarySearch?.close(); shelf!=null || auto!=null -> leaveShelf(); query.isNotBlank() -> { query=""; render() }; tab!="home" -> { tab="home"; render() }; else -> super.onBackPressed() } }
     override fun onSaveInstanceState(out:Bundle) { reader?.save(); out.putString("calendarImage",pendingCalendarImage?.name); out.putString("coverTarget",coverTarget); pendingExport?.let { out.putString("exportId",it.first.str("id")); out.putString("exportFormat",it.second) }; out.putString("tab",tab); out.putString("shelf",shelf); out.putString("auto",auto); out.putString("query",query); out.putBoolean("searchOpen",searchOpen); reader?.let { out.putString("readerId",it.book.str("id")) }; super.onSaveInstanceState(out) }
-    override fun onPause() { shelfReorder?.cancel();screenMotion.stop();root.childrenOpening()?.finish();reader?.pause();pageReading?.pause(); super.onPause() }
-    override fun onResume() { super.onResume(); pageReading?.resume(); if(reader!=null)reader?.resume() else if(::root.isInitialized){ReaderWindow.configure(window,false,bg);root.requestApplyInsets()}; if(bootFinished)phoneScanResumed() }
+    override fun onPause() { WatchedFolder.unwatch(this);shelfReorder?.cancel();screenMotion.stop();root.childrenOpening()?.finish();reader?.pause();pageReading?.pause(); super.onPause() }
+    override fun onResume() { super.onResume(); pageReading?.resume(); if(reader!=null)reader?.resume() else if(::root.isInitialized){ReaderWindow.configure(window,false,bg);root.requestApplyInsets()}; if(bootFinished){phoneScanResumed();WatchedFolder.check(this);WatchedFolder.watch(this)} }
     /** The extra keyboard trigger: when the app's window gets the focus back (a sheet or dialog over it has closed) and
      *  a text field of the page still holds the view focus — for one, a search field keeps it invisibly after its
      *  search closed — Android shows the keyboard for that field by itself (adjustResize + a focused text editor), and

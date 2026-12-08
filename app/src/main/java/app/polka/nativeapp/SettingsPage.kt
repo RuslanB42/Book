@@ -77,6 +77,15 @@ internal fun MainActivity.openSettingsPage(animate:Boolean){
         .let{goal=it.first;goalValue=it.third!!}
     card(listOf(flame,goal))
     work({stats=library.dao.meta("stats")?.json?.let{JSONObject(it).optJSONObject("data")}?:JSONObject()}){refreshPlaques()}
+    // the folder whose new books join the library by themselves
+    caption("Библиотека")
+    val folder=row("Папка с книгами",value="…"){
+        if(WatchedFolder.tree(this)==null)WatchedFolder.choose(this)
+        else dialog().setTitle("Папка с книгами").setItems(arrayOf("Выбрать другую","Не следить за папкой")){_,i->if(i==0)WatchedFolder.choose(this) else WatchedFolder.clear(this)}.show()}
+    folder.third?.apply{maxLines=1;ellipsize=android.text.TextUtils.TruncateAt.END;maxWidth=d(180)}
+    fun showFolder(){var n:String?=null;work({n=WatchedFolder.name(this)}){folder.third?.text=if(WatchedFolder.tree(this)==null)"Не выбрана" else n?:"Выбрана"}}
+    showFolder();WatchedFolder.changed={showFolder()}
+    card(listOf(folder.first))
     // behaviour
     caption("Поведение")
     fun sw(title:String,on:Boolean,change:(Boolean)->Unit)=LayoutToggle(this,title,on,plain=true,change=change)
@@ -106,7 +115,7 @@ internal fun MainActivity.themeCrossfade(change:()->Unit){
     cover.animate().alpha(0f).setStartDelay(60).setDuration(MotionSpec.PAGE_IN).setInterpolator(MotionSpec.move).withEndAction{decor.removeView(cover);cover.setImageDrawable(null);pic.recycle()}.start()
 }
 
-internal fun MainActivity.closeSettings(){val page=settingsPage?:return;settingsPage=null
+internal fun MainActivity.closeSettings(){val page=settingsPage?:return;settingsPage=null;WatchedFolder.changed=null
     Depth(this,page).leave{root.removeView(page)}}
 
 /** A number typed in, with quick choices: a big serif field in the middle, the unit under it, presets as capsules, «Готово».

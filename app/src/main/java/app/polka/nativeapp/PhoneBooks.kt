@@ -36,12 +36,13 @@ internal object PhoneBooks {
     fun allowed(c:Context)=if(Build.VERSION.SDK_INT>=30)Environment.isExternalStorageManager()
         else c.checkSelfPermission(Manifest.permission.READ_EXTERNAL_STORAGE)==PackageManager.PERMISSION_GRANTED
 
-    fun kind(f:File):String?{val n=f.name.lowercase();return when{
+    fun kind(f:File):String?=kind(f.name,f.length())
+    fun kind(name:String,size:Long):String?{val n=name.lowercase();return when{
         n.endsWith(".fb2.zip")||n.endsWith(".fb2")->"FB2";n.endsWith(".epub")->"EPUB";n.endsWith(".mobi")->"MOBI"
         n.endsWith(".azw3")||n.endsWith(".azw")->"AZW";n.endsWith(".cbz")->"CBZ";n.endsWith(".cbr")->"CBR";n.endsWith(".cb7")->"CB7"
         n.endsWith(".pdf")->"PDF";n.endsWith(".docx")->"DOCX";n.endsWith(".rtf")->"RTF"
         // a text that long is likely a book, not a note or a log
-        n.endsWith(".txt")&&f.length()>=100*1024->"TXT"
+        n.endsWith(".txt")&&size>=100*1024->"TXT"
         else->null}}
 
     /** The phone's memory and any memory card. */
