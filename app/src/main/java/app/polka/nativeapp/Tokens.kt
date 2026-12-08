@@ -141,6 +141,8 @@ internal object Motion {
     val expand by lazy{Spring.of(.22,420.0)}
     /** «Отклик»: small things answering a finger — shelves rearranging, a button let go. */
     val response by lazy{Spring.of(.1,460.0)}
+    /** «Складка»: a layout that changes size (cards folding into edit cards): no swing past the end, or the rows below jerk back at the finish. */
+    val fold by lazy{Spring.of(0.0,420.0)}
 }
 
 /** One map of haptics for the whole app, all off with the «Вибрация» setting. Moving between pages, sheets and menus
