@@ -334,7 +334,10 @@ internal class LayoutToggle(private val a:MainActivity,private val title:String,
         // the page is laid out anew only when the knob has settled: that work would stop the knob's own motion
         removeCallbacks(commit);postDelayed(commit,if(reduced)0L else Motion.EMPHASIS+20L)}
     private val commit=Runnable{change(on)}
-    override fun onDetachedFromWindow(){anim?.cancel();pressAnim?.cancel();removeCallbacks(commit);super.onDetachedFromWindow()}
+    /** At rest the knob is a round one at its end: whatever an interrupted motion left (a stretch, a swell of the press) is taken off. */
+    private fun rest(){anim?.cancel();anim=null;pressAnim?.cancel();pressAnim=null;lead=if(on)1f else 0f;trail=lead;press=if(isPressed)press else 0f}
+    override fun onAttachedToWindow(){super.onAttachedToWindow();if(!isPressed){press=0f;if(anim==null){lead=if(on)1f else 0f;trail=lead}}}
+    override fun onDetachedFromWindow(){removeCallbacks(commit);rest();super.onDetachedFromWindow()}
     // a row grows with the system's font size (its least height is the row's, 52 dp)
     override fun onMeasure(w:Int,h:Int){val size=(if(plain)Type.BODY else Type.SECONDARY)*a.resources.displayMetrics.scaledDensity
         val need=maxOf(suggestedMinimumHeight,a.d(Size.PANEL_ROW),(size*1.3f).toInt()+a.d(24));setMeasuredDimension(getDefaultSize(suggestedMinimumWidth,w),if(MeasureSpec.getMode(h)==MeasureSpec.EXACTLY)MeasureSpec.getSize(h) else need)}
