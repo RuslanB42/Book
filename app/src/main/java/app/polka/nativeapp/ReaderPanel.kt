@@ -113,10 +113,11 @@ internal class ReaderPanel(private val a:MainActivity,private val surface:Linear
     }
 
     /** The grabber over a page's head: a short pill; a tap or a drag opens the page to the whole reader and back. */
-    private var grip:SheetGrip?=null
+    private var grip:SheetGrip?=null;private var gripShown=0f
     /** The grabber floats above the panel's top edge, outside the panel, over the reader's page; only a page has one. */
     private fun ensureGrip(){if(grip!=null)return;val host=surface.parent as? ViewGroup?:return
-        grip=SheetGrip(a,surface,{a.bg}){if(depth>0)surface.alpha else 0f}.apply{isClickable=true;isFocusable=true;contentDescription="Развернуть на весь экран"
+        // a page with a head (not the text editor, which cannot be pulled open or shut) has the grabber; it fades in and out with the page
+        grip=SheetGrip(a,surface,{a.bg}){val want=if(stack.lastOrNull()?.first?.title!=null)surface.alpha else 0f;gripShown+=(want-gripShown).coerceIn(-.14f,.14f);gripShown}.apply{isClickable=true;isFocusable=true;contentDescription="Развернуть на весь экран"
             setOnTouchListener(drag(true));setOnClickListener{setExpanded(!expanded)}}
         host.addView(grip,SheetGrip.params(a,34))}
 

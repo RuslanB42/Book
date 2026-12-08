@@ -814,12 +814,17 @@ class NativeReader(private val a:MainActivity, override val book:JSONObject, pri
         ghost.animate().alpha(0f).setStartDelay(40).setDuration(Motion.STANDARD).setInterpolator(MotionSpec.enter).withEndAction{view.removeView(ghost);bmp.recycle()}.start()
     }
     private val editorInset=View.OnLayoutChangeListener{_,_,_,_,_,_,_,_,_->if(!editorOpen)return@OnLayoutChangeListener;val lp=scroll.layoutParams as FrameLayout.LayoutParams;val inset=(bottom.height-view.paddingBottom+a.d(12)).coerceAtLeast(0);if(lp.bottomMargin!=inset){lp.bottomMargin=inset;scroll.layoutParams=lp}}
+    private var topAway:LiquidSpring?=null
     internal fun mountEditor(editor:EditText,toolbar:View){
         val reduced=a.reducedMotion
-        listOf(topBar,folio).forEach{v->v.animate().cancel();if(v.visibility!=View.VISIBLE||reduced){v.visibility=View.INVISIBLE}else v.animate().alpha(0f).setDuration(Motion.FAST).setInterpolator(MotionSpec.exit).withEndAction{v.visibility=View.INVISIBLE;v.alpha=1f}.start()}
+        // the top bar glides up and away on the same spring it comes back on (it used to fade in a blink and vanish)
+        topBar.animate().cancel();topAway?.stop()
+        if(topBar.visibility!=View.VISIBLE||reduced)topBar.visibility=View.INVISIBLE
+        else{val sp=LiquidSpring{k,_->topBar.translationY=-topBar.height*k;topBar.alpha=(1f-k*1.25f).coerceIn(0f,1f);if(k>=.999f&&editorOpen)topBar.visibility=View.INVISIBLE};topAway=sp;sp.snap(0f);sp.to(1f)}
+        folio.animate().cancel();if(folio.visibility!=View.VISIBLE||reduced)folio.visibility=View.INVISIBLE else folio.animate().alpha(0f).setDuration(Motion.STANDARD).setInterpolator(MotionSpec.exit).withEndAction{folio.visibility=View.INVISIBLE;folio.alpha=1f}.start()
         // the bottom panel stays (brought back if the bars were away) and turns into the editor's buttons
         chromeSprings[bottom]?.stop();bottom.animate().cancel();bottom.visibility=View.VISIBLE;bottom.alpha=1f;bottom.translationY=0f
-        ribbon.visibility=View.INVISIBLE
+        ribbon.animate().cancel();if(reduced||ribbon.visibility!=View.VISIBLE)ribbon.visibility=View.INVISIBLE else ribbon.animate().alpha(0f).setDuration(Motion.STANDARD).setInterpolator(MotionSpec.exit).withEndAction{ribbon.visibility=View.INVISIBLE;ribbon.alpha=1f}.start()
         if(!reduced)crossfadePage()
         val y=scroll.scrollY
         scroll.removeView(body);scroll.addView(editor,FrameLayout.LayoutParams(-1,-2));scroll.scrollTo(0,if(paged())0 else editShift)
@@ -837,6 +842,7 @@ class NativeReader(private val a:MainActivity, override val book:JSONObject, pri
             syncBookmark(false)
         }
         // Reader state is restored at once (Back, close and turns work immediately); only the panel fades out on its own.
+        topAway?.stop();topAway=null
         restore()
         bottom.removeOnLayoutChangeListener(editorInset);toolbar.isEnabled=false;panel.home()
     }
