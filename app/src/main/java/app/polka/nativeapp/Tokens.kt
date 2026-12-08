@@ -141,8 +141,8 @@ internal object Motion {
     val expand by lazy{Spring.of(.22,420.0)}
     /** «Отклик»: small things answering a finger — shelves rearranging, a button let go. */
     val response by lazy{Spring.of(.1,460.0)}
-    /** «Складка»: a layout that changes size (cards folding into edit cards): no swing past the end, or the rows below jerk back at the finish. */
-    val fold by lazy{Spring.of(0.0,420.0)}
+    /** «Складка»: a layout that changes size (cards folding into edit cards): an ease that stops for good at its end (a spring's long tail moves the rows by less than a pixel at a time, and they step one pixel at a time). */
+    val fold by lazy{FoldSpec(EMPHASIS,MotionSpec.move)}
 }
 
 /** One map of haptics for the whole app, all off with the «Вибрация» setting. Moving between pages, sheets and menus
@@ -197,3 +197,6 @@ internal class GrowTouch private constructor(private val host:ViewGroup):TouchDe
         if(e.actionMasked==MotionEvent.ACTION_UP||e.actionMasked==MotionEvent.ACTION_CANCEL)active=null
         return done}
 }
+
+/** A fixed-time ease for a layout that folds. */
+class FoldSpec(val duration:Long,val interpolator:android.animation.TimeInterpolator)

@@ -74,6 +74,10 @@ internal class ShelfRow(private val a:MainActivity,var key:String,private var ti
     private fun centerName(){if(head.width==0)return
         // a long name gives way to the grip: it is cut with «…» before it would push the grip out of the card
         val room=(head.width-head.paddingLeft-head.paddingRight-(if(end.visibility==View.VISIBLE)end.width else 0)-(if(rename!=null)a.d(22) else 0)).coerceAtLeast(a.d(60))
+        // a name that is a little too wide narrows smoothly as the room shrinks (cut with «…» only past that), never in one step
+        val wide=android.text.TextPaint(name.paint).apply{textScaleX=1f}.measureText(title)
+        val fit=if(wide>room)(room/wide).coerceAtLeast(.8f) else 1f
+        if(name.textScaleX!=fit)name.textScaleX=fit
         if(name.maxWidth!=room)name.maxWidth=room
         name.translationX=((head.width-name.width)/2f-name.left)*(1-progress.coerceIn(0f,1f))}
     /** A long press anywhere on the shelf — its title row, the covers, the shelf itself — opens its quick menu. The
@@ -108,20 +112,20 @@ internal class ShelfRow(private val a:MainActivity,var key:String,private var ti
     private fun apply(spring:Float){progress=spring
         // the spring may swing a little past its end: what has a size that cannot go below nothing is kept inside 0..1
         val e=spring.coerceIn(0f,1f)
-        val lp=stage.layoutParams as MarginLayoutParams;lp.height=(stageFull*(1-e)).toInt();lp.topMargin=(a.d(if(compact)6 else 12)*(1-e)).toInt();stage.layoutParams=lp
+        val lp=stage.layoutParams as MarginLayoutParams;lp.height=Math.round(stageFull*(1-e));lp.topMargin=Math.round(a.d(if(compact)6 else 12)*(1-e));stage.layoutParams=lp
         // while folding, the covers and the shelf are cut at the shrinking bottom instead of spilling over the next shelf
         stage.clipBounds=if(e>0f)android.graphics.Rect(-a.d(40),-a.d(80),a.d(2000),lp.height) else null
         stage.alpha=(1-e*1.25f).coerceIn(0f,1f);stage.scaleY=1f-.08f*e;stage.pivotY=0f
-        card.alpha=(e*255).toInt();val pad=(a.d(if(compact)12 else 14)*e).toInt();head.setPadding(pad,(a.d(6)*e).toInt(),(a.d(4)*e).toInt(),(a.d(6)*e).toInt())
+        card.alpha=(e*255).toInt();val pad=Math.round(a.d(if(compact)12 else 14)*e);head.setPadding(pad,Math.round(a.d(6)*e),Math.round(a.d(4)*e),Math.round(a.d(6)*e))
         // the shelf's own card stays under the edit card as it shrinks onto it (the same colour): fading it first left a ghost; it hands over at the end
-        face.alpha=if(e>=.999f)0 else 255;face.cornerRadius=a.d(Radius.R28)+(a.d(Radius.R16)-a.d(Radius.R28))*e;setPadding(0,(a.d(if(compact)17 else 18)*(1-e)).toInt(),0,(a.d(if(compact)10 else 12)*(1-e)).toInt());centerName()
+        face.alpha=if(e>=.999f)0 else 255;face.cornerRadius=a.d(Radius.R28)+(a.d(Radius.R16)-a.d(Radius.R28))*e;setPadding(0,Math.round(a.d(if(compact)17 else 18)*(1-e)),0,Math.round(a.d(if(compact)10 else 12)*(1-e)));centerName()
         handle.alpha=((e-.35f)/.65f).coerceIn(0f,1f);handle.translationX=a.d(14)*(1-e);handle.visibility=if(e>0f)View.VISIBLE else View.INVISIBLE
         // at rest a status's title row is only its name (the grip's row height would push the covers down)
-        if(compact){end.visibility=if(e>0f)View.VISIBLE else View.GONE;val el=end.layoutParams;if(el!=null){val eh=(a.d(44)*e).toInt();if(el.height!=eh){el.height=eh;end.layoutParams=el}}}
+        if(compact){end.visibility=if(e>0f)View.VISIBLE else View.GONE;val el=end.layoutParams;if(el!=null){val eh=Math.round(a.d(44)*e);if(el.height!=eh){el.height=eh;end.layoutParams=el}}}
         pen.alpha=if(rename==null||field!=null)0f else ((e-.4f)/.6f).coerceIn(0f,1f)*.8f
         if(remove!=null){trash.alpha=((e-.4f)/.6f).coerceIn(0f,1f)*(1-ask);trash.translationX=a.d(14)*(1-e);trash.visibility=if(e>0f)View.VISIBLE else View.INVISIBLE;trash.scaleX=1-.3f*ask;trash.scaleY=1-.3f*ask}
         head.elevation=a.d(if(a.light)3 else 4)*((e-.5f)/.5f).coerceIn(0f,1f)
-        if(!compact)(layoutParams as? MarginLayoutParams)?.let{m->val idx=(parent as? ViewGroup)?.indexOfChild(this)?:0;val want=if(idx<=0)0 else (a.d(26)+(a.d(10)-a.d(26))*e).toInt();if(m.topMargin!=want){m.topMargin=want;layoutParams=m}}}
+        if(!compact)(layoutParams as? MarginLayoutParams)?.let{m->val idx=(parent as? ViewGroup)?.indexOfChild(this)?:0;val want=if(idx<=0)0 else Math.round(a.d(26)+(a.d(10)-a.d(26))*e);if(m.topMargin!=want){m.topMargin=want;layoutParams=m}}}
     private fun askDelete(){if(ask>0f||!editing)return;pill.visibility=View.VISIBLE;pill.isClickable=true;a.touchWatchers.add(outside);a.root.post{if(pill.visibility==View.VISIBLE&&!a.touchWatchers.contains(outside))a.touchWatchers.add(outside)};runAsk(1f)}
     fun cancelAsk(){a.touchWatchers.remove(outside);if(ask<=0f&&askAnim==null)return;runAsk(0f)}
     private fun runAsk(to:Float){askAnim?.cancel();val from=ask;val reduced=a.reducedMotion
@@ -334,7 +338,7 @@ internal class ShelfSlot(private val a:MainActivity,private val create:(String)-
     /** The place for a new shelf exists only while editing: it opens and fades in with the edit mode. */
     private var shown=if(a.shelvesEditing)1f else 0f
     private fun reveal(k:Float){shown=k;alpha=k;visibility=if(k<=0.001f)View.GONE else View.VISIBLE;requestLayout()}
-    override fun onMeasure(w:Int,h:Int)=super.onMeasure(w,MeasureSpec.makeMeasureSpec((a.d(52)*shown).toInt(),MeasureSpec.EXACTLY))
+    override fun onMeasure(w:Int,h:Int)=super.onMeasure(w,MeasureSpec.makeMeasureSpec(Math.round(a.d(52)*shown),MeasureSpec.EXACTLY))
     override fun onDraw(c:Canvas){val i=dash.strokeWidth/2;val r=a.d(16).toFloat()
         if(lit>0f){fill.color=(((.03f*lit)*255).toInt() shl 24) or ink;c.drawRoundRect(i,i,width-i,height-i,r,r,fill)}
         dash.color=((((.18f+.22f*lit)*(if(a.light).8f else 1f))*255).toInt() shl 24) or ink;c.drawRoundRect(i,i,width-i,height-i,r,r,dash)}
@@ -375,7 +379,7 @@ internal class ShelfSlot(private val a:MainActivity,private val create:(String)-
     fun setEditing(on:Boolean,animate:Boolean,delay:Long=0){if(!on)commit();val lp=layoutParams as? LinearLayout.LayoutParams?:return;val to=a.d(if(on)10 else 0);marginAnim?.cancel()
         if(!animate||a.reducedMotion){lp.topMargin=to;layoutParams=lp;reveal(if(on)1f else 0f);return}
         val m0=lp.topMargin;val s0=shown;val s1=if(on)1f else 0f
-        val sp=Motion.fold;marginAnim=android.animation.ValueAnimator.ofFloat(0f,1f).apply{duration=sp.duration;startDelay=delay;interpolator=sp.interpolator;addUpdateListener{val k=it.animatedValue as Float;lp.topMargin=(m0+(to-m0)*k).toInt();layoutParams=lp;reveal((s0+(s1-s0)*k).coerceIn(0f,1f))};start()}}
+        val sp=Motion.fold;marginAnim=android.animation.ValueAnimator.ofFloat(0f,1f).apply{duration=sp.duration;startDelay=delay;interpolator=sp.interpolator;addUpdateListener{val k=it.animatedValue as Float;lp.topMargin=Math.round(m0+(to-m0)*k);layoutParams=lp;reveal((s0+(s1-s0)*k).coerceIn(0f,1f))};start()}}
 }
 
 /** «Полки» (approved «Б: полки, статусы сверху»): the four statuses as small shelves in a block of two by two, always
