@@ -44,11 +44,12 @@ internal class ShelfRow(private val a:MainActivity,var key:String,private var ti
         head.setOnClickListener{if(editing){if(rename!=null)startRename()}else open()}
         // (the quick menu's long press is caught for the whole shelf in dispatchTouchEvent below)
         head.addView(name,LayoutParams(-2,-2))
-        head.addView(pen,LayoutParams(a.d(16),a.d(16)).apply{leftMargin=a.d(6)})
+        // (a status is never renamed: no room is kept for the pen, or a long name pushed its grip out of the card)
+        if(rename!=null)head.addView(pen,LayoutParams(a.d(16),a.d(16)).apply{leftMargin=a.d(6)})
         head.addView(View(a),LayoutParams(0,1,1f))
         name.textSize=if(compact)Type.TITLE else Type.H2;name.typeface=PolkaFonts.serif(a,true)
         if(compact)head.minimumHeight=0
-        end.addView(handle,FrameLayout.LayoutParams(a.d(if(compact)30 else 44),a.d(44),Gravity.CENTER_VERTICAL or Gravity.END))
+        end.addView(handle,FrameLayout.LayoutParams(a.d(if(compact)26 else 44),a.d(44),Gravity.CENTER_VERTICAL or Gravity.END))
         // the bin sits right before the grip, at the same place on every card
         remove?.let{f->trash.setOnClickListener{if(editing){commitRename();askDelete()}};a.press(trash);end.addView(trash,FrameLayout.LayoutParams(a.d(40),a.d(44),Gravity.CENTER_VERTICAL or Gravity.END).apply{rightMargin=a.d(38)})
             pill.setOnClickListener{if(ask<.5f)return@setOnClickListener;a.touchWatchers.remove(outside);pill.isClickable=false
@@ -70,7 +71,11 @@ internal class ShelfRow(private val a:MainActivity,var key:String,private var ti
     override fun hasOverlappingRendering()=false
     /** The name stands in the middle of the card; in edit mode it slides to the left of its title card. */
     override fun onLayout(changed:Boolean,l:Int,t:Int,r:Int,b:Int){super.onLayout(changed,l,t,r,b);centerName()}
-    private fun centerName(){if(head.width==0)return;name.translationX=((head.width-name.width)/2f-name.left)*(1-progress)}
+    private fun centerName(){if(head.width==0)return
+        // a long name gives way to the grip: it is cut with «…» before it would push the grip out of the card
+        val room=(head.width-head.paddingLeft-head.paddingRight-(if(end.visibility==View.VISIBLE)end.width else 0)-(if(rename!=null)a.d(22) else 0)).coerceAtLeast(a.d(60))
+        if(name.maxWidth!=room)name.maxWidth=room
+        name.translationX=((head.width-name.width)/2f-name.left)*(1-progress.coerceIn(0f,1f))}
     /** A long press anywhere on the shelf — its title row, the covers, the shelf itself — opens its quick menu. The
      *  covers and the shelf's own scroller take every touch first, so a long-click listener on the shelf never fired;
      *  here the press is watched before they get it. Moving the finger (scrolling) or lifting it early lets it go;
@@ -100,13 +105,16 @@ internal class ShelfRow(private val a:MainActivity,var key:String,private var ti
         if(!animate||a.reducedMotion){apply(to);return}
         val from=progress
         val sp=Motion.response;anim=android.animation.ValueAnimator.ofFloat(from,to).apply{duration=sp.duration;startDelay=delay;interpolator=sp.interpolator;addUpdateListener{apply(it.animatedValue as Float)};start()}}
-    private fun apply(e:Float){progress=e
+    private fun apply(spring:Float){progress=spring
+        // the spring may swing a little past its end: what has a size that cannot go below nothing is kept inside 0..1
+        val e=spring.coerceIn(0f,1f)
         val lp=stage.layoutParams as MarginLayoutParams;lp.height=(stageFull*(1-e)).toInt();lp.topMargin=(a.d(if(compact)6 else 12)*(1-e)).toInt();stage.layoutParams=lp
         // while folding, the covers and the shelf are cut at the shrinking bottom instead of spilling over the next shelf
         stage.clipBounds=if(e>0f)android.graphics.Rect(-a.d(40),-a.d(80),a.d(2000),lp.height) else null
-        stage.alpha=(1-e*1.6f).coerceIn(0f,1f);stage.scaleY=1f-.08f*e;stage.pivotY=0f
+        stage.alpha=(1-e*1.25f).coerceIn(0f,1f);stage.scaleY=1f-.08f*e;stage.pivotY=0f
         card.alpha=(e*255).toInt();val pad=(a.d(if(compact)12 else 14)*e).toInt();head.setPadding(pad,(a.d(6)*e).toInt(),(a.d(4)*e).toInt(),(a.d(6)*e).toInt())
-        face.alpha=((1-e)*255).toInt();setPadding(0,(a.d(if(compact)17 else 18)*(1-e)).toInt(),0,(a.d(if(compact)10 else 12)*(1-e)).toInt());centerName()
+        // the shelf's own card stays under the edit card as it shrinks onto it (the same colour): fading it first left a ghost; it hands over at the end
+        face.alpha=(if(e<.8f)255 else ((1-e)/.2f*255).toInt());face.cornerRadius=a.d(Radius.R28)+(a.d(Radius.R16)-a.d(Radius.R28))*e;setPadding(0,(a.d(if(compact)17 else 18)*(1-e)).toInt(),0,(a.d(if(compact)10 else 12)*(1-e)).toInt());centerName()
         handle.alpha=((e-.35f)/.65f).coerceIn(0f,1f);handle.translationX=a.d(14)*(1-e);handle.visibility=if(e>0f)View.VISIBLE else View.INVISIBLE
         // at rest a status's title row is only its name (the grip's row height would push the covers down)
         if(compact){end.visibility=if(e>0f)View.VISIBLE else View.GONE;val el=end.layoutParams;if(el!=null){val eh=(a.d(44)*e).toInt();if(el.height!=eh){el.height=eh;end.layoutParams=el}}}
