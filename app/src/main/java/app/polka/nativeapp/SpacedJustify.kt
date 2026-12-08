@@ -59,7 +59,7 @@ internal object SpacedJustify {
             val s=l.getLineStart(line);val e=l.getLineEnd(line).coerceAtMost(t.length)
             if(e>=t.length||e<=s||t[e-1]=='\n')continue // a paragraph's last line stays as it is
             var vis=e;while(vis>s&&t[vis-1].isWhitespace())vis--
-            var spaces=0;for(i in s until vis)if(t[i]==' '||t[i]==' ')spaces++
+            var spaces=0;for(i in s until vis)if(t[i]==' '||t[i]=='\u3000')spaces++ // (a no-break space keeps its width under word spacing)
             if(spaces==0)continue
             // Layout measures a line without the paint's word spacing while it is drawn with it: take that share off,
             // or every justified line would run past the right edge by spaces × word spacing.

@@ -22,9 +22,9 @@ internal object JustifiedGeometry {
         val start=l.getLineStart(line);val end=l.getLineEnd(line)
         return if(o<end||o<=start)l.getPrimaryHorizontal(o) else l.getPrimaryHorizontal(o-1)+tv.paint.measureText(l.text,o-1,o)
     }
-    private fun spacesIn(t:CharSequence,from:Int,to:Int):Int{var n=0;for(i in from until to)if(t[i]==' '||t[i]=='\u00a0')n++;return n}
-    /** The spaces Android itself widens when it justifies a line: plain and ideographic ones only. A no-break space
-     *  (the one after a dialogue dash, say) keeps its width, so counting it moved every mark on such a line. */
+    /** The spaces a justified line widens (by Android or by [SpacedJustify], through the paint's word spacing): plain and
+     *  ideographic ones only. A no-break space (the one after a dialogue dash, say) keeps its width, so counting it moved
+     *  every mark on such a line by one widening. */
     private fun stretchableIn(t:CharSequence,from:Int,to:Int):Int{var n=0;for(i in from until to)if(t[i]==' '||t[i]=='\u3000')n++;return n}
     /** Widening per space on a justified line, computed from text widths alone (not from platform positions, which
      *  include the widening on some Android versions and not on others). */
@@ -62,7 +62,7 @@ internal object JustifiedGeometry {
         // word spacing widens the plain spaces themselves ([WordGap]): count that too, or quotes and selection drift right
         val gap=(t as? android.text.Spanned)?.getSpans(start,vis,WordGap::class.java)?.firstOrNull()
         val wide=if(gap==null)0f else tv.paint.measureText(" ")*(gap.scale-1f)*t.subSequence(start,upto).count{it==' '}
-        return l.getPrimaryHorizontal(start)+tv.paint.measureText(plain)+wide+st.extra*spacesIn(t,start,upto)
+        return l.getPrimaryHorizontal(start)+tv.paint.measureText(plain)+wide+st.extra*stretchableIn(t,start,upto)
     }
     /** Drawn x (layout coordinates) of the caret position [o] on [line]. */
     fun x(tv:TextView,l:Layout,line:Int,o:Int):Float{
