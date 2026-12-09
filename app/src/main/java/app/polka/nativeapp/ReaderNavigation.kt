@@ -132,10 +132,9 @@ internal class ReaderNavigation(private val a:MainActivity,private val r:NativeR
  }
  /** A bookmark: one compact line — the chapter once, the page and the date under it, go and remove on the right. */
  private fun bookmarkCard(item:JSONObject):View{
-  val tone=a.fg and 0xffffff
   val go={close();r.goToLocation(item.optInt("ch"),item.optInt("start",item.optInt("nativeOffset",0)))}
-  val card=a.line().apply{gravity=Gravity.CENTER_VERTICAL;a.floatCard(this,24) // the same card, colour and shade as a quote's, so a bookmark stands among them quietly
-   setPadding(a.d(14),a.d(10),a.d(10),a.d(10));isClickable=true;setOnClickListener{go()};a.press(this);contentDescription="Закладка: ${r.chapterName(item.optInt("ch"))}"}
+  val card=a.line().apply{gravity=Gravity.CENTER_VERTICAL;a.quoteSurface(this) // the very surface of a quote card (colour, edge and shade), so a bookmark stands among them quietly
+   setPadding(a.d(18),a.d(14),a.d(14),a.d(14));isClickable=true;setOnClickListener{go()};a.press(this);contentDescription="Закладка: ${r.chapterName(item.optInt("ch"))}"}
   card.addView(IconView(a,"bookmark",a.muted),LinearLayout.LayoutParams(a.d(20),a.d(20)).apply{rightMargin=a.d(12)})
   val texts=a.column()
   texts.addView(a.text(r.chapterName(item.optInt("ch")),Type.BODY,a.fg,serif=true).apply{maxLines=1;ellipsize=android.text.TextUtils.TruncateAt.END})
@@ -143,9 +142,9 @@ internal class ReaderNavigation(private val a:MainActivity,private val r:NativeR
   val date=java.text.SimpleDateFormat("d MMMM",java.util.Locale.forLanguageTag("ru")).format(java.util.Date(item.optLong("at",System.currentTimeMillis())))
   texts.addView(a.text(listOfNotNull(page?.let{"стр. $it"},date).joinToString("   "),Type.SECONDARY,a.muted).apply{setPadding(0,a.d(2),0,0)})
   card.addView(texts,LinearLayout.LayoutParams(0,-2,1f))
-  card.addView(FrameLayout(a).apply{background=android.graphics.drawable.GradientDrawable().apply{shape=android.graphics.drawable.GradientDrawable.OVAL;setColor((0x14 shl 24) or tone)};isClickable=true;contentDescription="Удалить закладку"
-   addView(QuoteActionIcon(a,"trash",a.fg),FrameLayout.LayoutParams(a.d(20),a.d(20),Gravity.CENTER));a.press(this)
-   setOnClickListener{a.confirm("Удалить закладку?","Удалить выбранную запись?"){r.book.put("bookmarks",JSONArray(r.book.optJSONArray("bookmarks")?.objects().orEmpty().filter{it.str("id")!=item.str("id")}));r.persist();drawNotebook();r.refreshBookmark()}}},LinearLayout.LayoutParams(a.d(36),a.d(36)))
+  card.addView(FrameLayout(a).apply{background=android.graphics.drawable.GradientDrawable().apply{shape=android.graphics.drawable.GradientDrawable.OVAL;setColor(Ui.fill(a.light))};isClickable=true;contentDescription="Удалить закладку"
+   addView(QuoteActionIcon(a,"trash",a.fg),FrameLayout.LayoutParams(a.d(22),a.d(22),Gravity.CENTER));a.press(this)
+   setOnClickListener{a.confirm("Удалить закладку?","Удалить выбранную запись?"){r.book.put("bookmarks",JSONArray(r.book.optJSONArray("bookmarks")?.objects().orEmpty().filter{it.str("id")!=item.str("id")}));r.persist();drawNotebook();r.refreshBookmark()}}},LinearLayout.LayoutParams(a.d(38),a.d(38)))
   return card
  }
  private fun fadeResults(animate:Boolean){
