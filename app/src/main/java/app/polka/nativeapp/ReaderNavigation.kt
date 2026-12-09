@@ -20,15 +20,17 @@ internal class ReaderNavigation(private val a:MainActivity,private val r:NativeR
  private val fields=listOf("quotes","bookmarks")
  /** The scrolling lists reach the panel's sides, where the cards' shadows fall. */
  private val side get()=a.d(18)
+ /** The panel's own foot (its gap and the gesture bar): the lists run on through it to the screen's edge. */
+ private val foot get()=r.panel.foot
  fun show(){
   // One segment for the whole life of the page, so its thumb can slide; only the pane below is swapped.
   box.addView(roundTabs(listOf("Оглавление","Блокнот","Поиск")),LinearLayout.LayoutParams(-1,-2))
   paneHeight=(r.panel.room()-a.d(38+16)).coerceAtLeast(a.d(200))
-  box.addView(pane,LinearLayout.LayoutParams(-1,paneHeight).apply{topMargin=a.d(16);leftMargin=-side;rightMargin=-side})
+  box.addView(pane,LinearLayout.LayoutParams(-1,paneHeight+foot).apply{topMargin=a.d(16);leftMargin=-side;rightMargin=-side;bottomMargin=-foot})
   fill()
   // the sections take what the page has (more when it is opened to the whole reader); the tabs stay where they are
   r.panel.open(ReaderPanel.Page(r.book.str("title"),box,onLeave={leave()},scrolls=false,resize={room->
-   paneHeight=(room-a.d(38+16)).coerceAtLeast(a.d(200));pane.layoutParams=pane.layoutParams.apply{height=paneHeight};pane.requestLayout()}))
+   paneHeight=(room-a.d(38+16)).coerceAtLeast(a.d(200));pane.layoutParams=pane.layoutParams.apply{height=paneHeight+foot};pane.requestLayout()}))
   a.observeBook(box,r.book.str("id")){fresh->replaceJson(r.book,fresh);if(selected==1)drawNotebook()}
  }
  // Fully round track and thumb, matching the pills used across the app.
@@ -43,9 +45,9 @@ internal class ReaderNavigation(private val a:MainActivity,private val r:NativeR
  private fun close(){r.panel.home()}
  /** Search lifts the panel over the keyboard; the page under it is left as it is. */
  private fun follow(on:Boolean){
-  if(on){r.imeFollower={h->val by=r.liftPanel(h);pane.layoutParams=pane.layoutParams.apply{height=(paneHeight-by).coerceAtLeast(a.d(120))}};return}
+  if(on){r.imeFollower={h->val by=r.liftPanel(h);pane.layoutParams=pane.layoutParams.apply{height=(paneHeight-by).coerceAtLeast(a.d(120))+foot}};return}
   if(r.imeFollower==null)return
-  r.imeFollower=null;a.releaseTextFocus();r.liftPanel(0);pane.layoutParams=pane.layoutParams.apply{height=paneHeight}}
+  r.imeFollower=null;a.releaseTextFocus();r.liftPanel(0);pane.layoutParams=pane.layoutParams.apply{height=paneHeight+foot}}
  private var transition=0
  private fun reduced()=a.reducedMotion
  private fun switchTo(index:Int){
@@ -64,7 +66,7 @@ internal class ReaderNavigation(private val a:MainActivity,private val r:NativeR
  }
  /** A list that scrolls in the pane, fading out under the tabs and at the panel's foot. */
  private fun scroller(content:View)=SheetScroll(a,r.panel.color,30,18).apply{isVerticalScrollBarEnabled=false;overScrollMode=View.OVER_SCROLL_NEVER;clipToPadding=false
-  setPadding(side,0,side,a.d(8));addView(content)}
+  setPadding(side,0,side,a.d(8)+foot);addView(content)}
  private fun contents(){
   val toc=r.contents()
   var here:View?=null

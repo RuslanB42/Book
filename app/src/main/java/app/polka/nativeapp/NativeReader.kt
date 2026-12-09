@@ -48,7 +48,7 @@ class NativeReader(private val a:MainActivity, override val book:JSONObject, pri
     private val soundChip by lazy{SoundChip(a){sounds()}}
     private val soundWatch:()->Unit={}
     private fun paintSoundChip(){soundChip.repaint()}
-    private val bottom=LinearLayout(a).apply { orientation=LinearLayout.VERTICAL; setPadding(a.d(18),a.d(8),a.d(18),a.d(4)) }
+    private val bottom=LinearLayout(a).apply { orientation=LinearLayout.VERTICAL; isClickable=true; setPadding(a.d(18),a.d(8),a.d(18),a.d(4)) }
     /** Text settings, sounds and page editing open inside the bottom panel (see [ReaderPanel]). */
     internal val panel=ReaderPanel(a,bottom)
     /** Set while a field in the bottom panel is in use: it gets the keyboard's height instead of the whole reader. */
@@ -192,7 +192,15 @@ class NativeReader(private val a:MainActivity, override val book:JSONObject, pri
             }
         }
         val detector=GestureDetector(a,gestures)
+        var tapAt=0f to 0f;var tapOn=false
         fun pageTouch(e:MotionEvent):Boolean {
+            // a panel is open: the page keeps no gesture of its own (no turning, no pull for a bookmark); only a tap on it closes the panel
+            if(panel.depth>0&&!editorOpen){when(e.actionMasked){
+                MotionEvent.ACTION_DOWN->{tapAt=e.rawX to e.rawY;tapOn=true}
+                MotionEvent.ACTION_MOVE->if(abs(e.rawX-tapAt.first)>a.d(10)||abs(e.rawY-tapAt.second)>a.d(10))tapOn=false
+                MotionEvent.ACTION_UP->{if(tapOn)panel.home();tapOn=false}
+                else->tapOn=false}
+                return true}
             if(!paged()&&!editorOpen)pullPastEnd(e)
             if(!paged()||editorOpen)return false
             tracker.touch()
