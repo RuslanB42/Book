@@ -126,7 +126,7 @@ internal class ReaderNavigation(private val a:MainActivity,private val r:NativeR
     val card=a.quoteCardNative(r.book,item,onOpen=go,onDelete={
      a.confirm("Удалить цитату?",if(item.str("note").isBlank())"Удалить выбранную запись?" else "Заметка к ней тоже удалится."){r.book.put("quotes",JSONArray(r.book.optJSONArray("quotes")?.objects().orEmpty().filter{it.str("id")!=item.str("id")}));r.persist();r.paginate();drawNotebook()}})
     notebookResults.addView(card,LinearLayout.LayoutParams(-1,-2));a.space(notebookResults,14);return@forEach}
-   notebookResults.addView(bookmarkCard(item),LinearLayout.LayoutParams(-1,-2));a.space(notebookResults,10)
+   notebookResults.addView(bookmarkCard(item),LinearLayout.LayoutParams(-1,-2));a.space(notebookResults,14)
   }
   fadeResults(animate)
  }
@@ -134,7 +134,7 @@ internal class ReaderNavigation(private val a:MainActivity,private val r:NativeR
  private fun bookmarkCard(item:JSONObject):View{
   val tone=a.fg and 0xffffff
   val go={close();r.goToLocation(item.optInt("ch"),item.optInt("start",item.optInt("nativeOffset",0)))}
-  val card=a.line().apply{gravity=Gravity.CENTER_VERTICAL;a.floatCard(this,24);background=Floating(a,android.graphics.drawable.GradientDrawable().apply{setColor(Ui.control(a.light));cornerRadius=a.d(Radius.R24).toFloat();setStroke(1,(0x14 shl 24) or tone)},a.d(24).toFloat())
+  val card=a.line().apply{gravity=Gravity.CENTER_VERTICAL;a.floatCard(this,24) // the same card, colour and shade as a quote's, so a bookmark stands among them quietly
    setPadding(a.d(14),a.d(10),a.d(10),a.d(10));isClickable=true;setOnClickListener{go()};a.press(this);contentDescription="Закладка: ${r.chapterName(item.optInt("ch"))}"}
   card.addView(IconView(a,"bookmark",a.muted),LinearLayout.LayoutParams(a.d(20),a.d(20)).apply{rightMargin=a.d(12)})
   val texts=a.column()
