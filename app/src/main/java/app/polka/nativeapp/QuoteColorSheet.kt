@@ -38,7 +38,7 @@ internal class QuoteColorSheet(private val a:MainActivity,private val readerBg:I
         val sheet=a.column().apply{clipToPadding=false;clipChildren=false;isClickable=true;setPadding(a.d(18),a.d(12),a.d(18),a.d(20));elevation=a.d(16).toFloat()
             background=GradientDrawable().apply{setColor(sheetColor);cornerRadius=a.d(Radius.R28).toFloat();setStroke(1,Ui.fill(a.light))}}
         // the one window head: «×» on the left, the title in the middle, «Готово» on the right
-        val head=a.windowHead("Свой цвет",true,a.fg,Ui.fill(a.light),{close()},a.headAction("Готово",a.fg){close()})
+        val head=a.windowHead("Свой цвет",true,a.fg,{close()},a.headAction("Готово",a.fg){close()})
         sheet.addView(head,LinearLayout.LayoutParams(-1,a.d(Size.HEADER)).apply{leftMargin=-a.d(6);rightMargin=-a.d(6);bottomMargin=a.d(10)})
         // the pickers reach into the sheet's side padding, which is where their knobs have room
         pad=SvPad();sheet.addView(pad,LinearLayout.LayoutParams(-1,a.d(170)+knobRoom*2).apply{leftMargin=-knobRoom;rightMargin=-knobRoom;topMargin=-knobRoom+a.d(4)})

@@ -218,9 +218,8 @@ internal class TypefaceSpanCompat(private val face:Typeface):android.text.style.
     override fun updateMeasureState(tp:android.text.TextPaint){tp.typeface=face}
 }
 
-private fun MainActivity.quietFill()=Ui.fill(light)
-private fun MainActivity.roundButton(kind:String,desc:String,size:Int=40,fn:()->Unit)=FrameLayout(this).apply{
-    background=shape(quietFill(),size/2);isClickable=true;contentDescription=desc;press(this);setOnClickListener{fn()}
+private fun MainActivity.plainButton(kind:String,desc:String,fn:()->Unit)=FrameLayout(this).apply{
+    isClickable=true;contentDescription=desc;press(this);setOnClickListener{fn()}
     addView(LineIcon(this@roundButton,kind,fg).apply{this.size=20f},FrameLayout.LayoutParams(-1,-1))}
 private val MainActivity.mint get()=Palette.right(light)
 private val MainActivity.rose get()=Palette.wrong(light)
@@ -270,9 +269,9 @@ internal fun MainActivity.openWord(w:JSONObject){wordPage?.let{return}
     followInsets(content){i->content.setPadding(d(20)+i.left,i.top+d(8),d(20)+i.right,d(32)+i.bottom)}
     root.addView(scroll,FrameLayout.LayoutParams(-1,-1));wordPage=scroll
     val head=line()
-    head.addView(roundButton("back","Назад",46){closeWord()},LinearLayout.LayoutParams(d(46),d(46)))
+    head.addView(backButton("Назад"){closeWord()},LinearLayout.LayoutParams(d(Size.TOUCH),d(Size.TOUCH)))
     head.addView(View(this),LinearLayout.LayoutParams(0,1,1f))
-    head.addView(roundButton("speaker","Произнести",46){Words.speak(this,w.str("w"),w.str("lang"))},LinearLayout.LayoutParams(d(46),d(46)))
+    head.addView(plainButton("speaker","Произнести"){Words.speak(this,w.str("w"),w.str("lang"))},LinearLayout.LayoutParams(d(Size.TOUCH),d(Size.TOUCH)))
     content.addView(head,LinearLayout.LayoutParams(-1,d(52)))
     content.addView(TextView(this).apply{text=w.str("w");textSize=Type.LARGE;setTextColor(fg);typeface=PolkaFonts.literata(this@openWord,true)},LinearLayout.LayoutParams(-1,-2).apply{topMargin=d(18)})
     Words.meaning(w).takeIf{it.isNotBlank()}?.let{content.addView(TextView(this).apply{text=it;textSize=Type.TITLE;setTextColor(fg);typeface=PolkaFonts.literata(this@openWord);cssLeading(1.5f)},LinearLayout.LayoutParams(-1,-2).apply{topMargin=d(8)})}
@@ -321,7 +320,7 @@ internal class WordLesson(private val a:MainActivity){
         root=FrameLayout(a).apply{setBackgroundColor(a.bg)}
         col=a.column()
         val top=a.line()
-        top.addView(a.leadButton(true,a.fg,Ui.fill(a.light)){close()},LinearLayout.LayoutParams(a.d(Size.TOUCH),a.d(Size.TOUCH)))
+        top.addView(a.leadButton(true,a.fg){close()},LinearLayout.LayoutParams(a.d(Size.TOUCH),a.d(Size.TOUCH)))
         bar=Progress();top.addView(bar,LinearLayout.LayoutParams(0,a.d(4),1f).apply{marginStart=a.d(6);marginEnd=a.d(6)})
         col.addView(top,LinearLayout.LayoutParams(-1,a.d(Size.HEADER)))
         stage=FrameLayout(a);col.addView(stage,LinearLayout.LayoutParams(-1,0,1f))

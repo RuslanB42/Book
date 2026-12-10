@@ -176,7 +176,7 @@ internal class LookupSheet(private val a:MainActivity,private val readerBg:Int,p
         holder=a.column().apply{isClickable=true;clipToPadding=false /* the head reaches into the side padding: its round button was cut flat on the left */;setPadding(a.d(20),0,a.d(20),a.d(20));elevation=a.d(16).toFloat()
             background=GradientDrawable().apply{setColor(sheetColor);cornerRadius=a.d(Radius.R28).toFloat()}}
         // the one window head, as on every sheet
-        holder.addView(a.windowHead(title,true,a.fg,quiet,{close()}),LinearLayout.LayoutParams(-1,a.d(Size.HEADER)).apply{leftMargin=-a.d(8);rightMargin=-a.d(8);bottomMargin=a.d(4)})
+        holder.addView(a.windowHead(title,true,a.fg,{close()}),LinearLayout.LayoutParams(-1,a.d(Size.HEADER)).apply{leftMargin=-a.d(8);rightMargin=-a.d(8);bottomMargin=a.d(4)})
         body=a.column();val scroll=ScrollView(a).apply{isVerticalScrollBarEnabled=false;overScrollMode=View.OVER_SCROLL_NEVER;addView(body)}
         holder.addView(scroll,LinearLayout.LayoutParams(-1,-2,1f))
         val lp=FrameLayout.LayoutParams(-1,-2,Gravity.BOTTOM).apply{setMargins(a.d(8),a.d(80),a.d(8),a.d(8))}

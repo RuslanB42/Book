@@ -101,7 +101,7 @@ internal class ReaderPanel(private val a:MainActivity,private val surface:Linear
         // the one window head, as on every sheet: «‹» on the left (a chevron down for a page that closes to the reader's rows), the title centred on the whole panel
         if(page.title!=null){(page.right?.parent as? ViewGroup)?.removeView(page.right)
             ensureGrip()
-            val head=a.windowHead(page.title,false,ink,Ui.fill(a.light),{back()},page.right,down=root)
+            val head=a.windowHead(page.title,false,ink,{back()},page.right,down=root)
             head.setOnTouchListener(drag(false))
             box.addView(head,LinearLayout.LayoutParams(-1,a.d(Size.HEADER)).apply{leftMargin=-a.d(4);rightMargin=-a.d(4);topMargin=a.d(8);bottomMargin=a.d(12)})}
         (page.content.parent as? ViewGroup)?.removeView(page.content)

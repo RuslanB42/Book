@@ -165,9 +165,10 @@ internal class Chevron(private val a:MainActivity,private val back:Boolean=false
     private val p=Paint(Paint.ANTI_ALIAS_FLAG).apply{style=Paint.Style.STROKE;strokeCap=Paint.Cap.ROUND;strokeJoin=Paint.Join.ROUND}
     private val path=Path()
     init{importantForAccessibility=IMPORTANT_FOR_ACCESSIBILITY_NO}
-    override fun onDraw(c:Canvas){val d=a.resources.displayMetrics.density;val w=9*d;val h=16*d;p.strokeWidth=2.2f*d;p.color=ink?:if(back)a.fg else a.muted
-        c.save();c.translate((width-w)/2f,(height-h)/2f);if(back)c.scale(-1f,1f,w/2f,h/2f)
-        path.rewind();path.moveTo(1.5f*d,1.8f*d);path.lineTo(7.3f*d,8f*d);path.lineTo(1.5f*d,14.2f*d);c.drawPath(path,p);c.restore()}
+    /** The mark is drawn round the middle of its own box (5.8 × 12.4 dp), so it sits at the exact centre of the view, whichever way it points. */
+    override fun onDraw(c:Canvas){val d=a.resources.displayMetrics.density;p.strokeWidth=2.2f*d;p.color=ink?:if(back)a.fg else a.muted
+        c.save();c.translate(width/2f,height/2f);if(back)c.scale(-1f,1f)
+        path.rewind();path.moveTo(-2.9f*d,-6.2f*d);path.lineTo(2.9f*d,0f);path.lineTo(-2.9f*d,6.2f*d);c.drawPath(path,p);c.restore()}
 }
 
 /** «Авто» pill used for brightness. */

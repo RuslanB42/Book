@@ -184,7 +184,7 @@ class PolkaSheetBuilder(private val a:MainActivity) {
                 // the grabber floats above the sheet's top edge (PolkaSheetFrame), so only a little room is left at the top
                 box.addView(View(a),LinearLayout.LayoutParams(-1,a.d(8)))
                 // the one window head: «×» on the left (also when the corner holds an action), the title in the middle
-                val head=a.windowHead(title,true,a.fg,Ui.fill(a.light),if(cancel){{dismiss()}}else null,headerAction?.let{(label,fn)->a.headAction(label,a.muted,fn)})
+                val head=a.windowHead(title,true,a.fg,if(cancel){{dismiss()}}else null,headerAction?.let{(label,fn)->a.headAction(label,a.muted,fn)})
                 box.addView(head,LinearLayout.LayoutParams(-1,a.d(Size.HEADER)).apply{leftMargin=a.d(12);rightMargin=a.d(12);bottomMargin=a.d(4)})
                 val content=a.column().apply { setPadding(a.d(20),a.d(6),a.d(20),a.d(24)) }
                 if(message.isNotBlank()) content.addView(a.text(message,Type.BODY).apply { setPadding(0,a.d(8),0,a.d(16)) })

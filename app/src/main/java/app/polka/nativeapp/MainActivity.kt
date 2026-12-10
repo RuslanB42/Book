@@ -177,7 +177,7 @@ class MainActivity : Activity() {
     @android.annotation.SuppressLint("WrongConstant")
     fun text(value: String, size: Float=Type.BODY, color: Int=fg, bold: Boolean=false, serif: Boolean=false): TextView = TextView(this).apply { text=value; textSize=size; setTextColor(color); typeface=if(serif) PolkaFonts.serif(this@MainActivity,bold) else PolkaFonts.sans(if(bold)600 else 400); includeFontPadding=false; cssLeading(1.2f); if(serif) breakStrategy=android.text.Layout.BREAK_STRATEGY_BALANCED }
     fun button(value: String, primary: Boolean=false, onClick: () -> Unit): TextView = text(value,Type.BODY, if(primary) bg else fg,true).apply { gravity=Gravity.CENTER; minHeight=d(48); setPadding(d(16),d(12),d(16),d(12)); background=if(primary)shape(fg,Radius.R28)else this@MainActivity.controlSurface(this,28f); setOnClickListener { onClick() }; press(this) }
-    fun icon(kind:String, label:String, selected:Boolean=false, action:()->Unit): View = IconView(this,kind,if(selected) bg else fg).apply { contentDescription=label; isClickable=true; isFocusable=true; background=if(selected)shape(fg,Radius.R28)else this@MainActivity.controlSurface(this,28f); setOnClickListener { action() };press(this) }
+    fun icon(kind:String, label:String, selected:Boolean=false, action:()->Unit): View = IconView(this,kind,if(selected) bg else fg).apply { contentDescription=label; isClickable=true; isFocusable=true; background=if(selected)shape(fg,Radius.R28)else null; setOnClickListener { action() };press(this) }
     fun col()=LinearLayout(this).apply { orientation=LinearLayout.VERTICAL }
     fun row()=LinearLayout(this).apply { orientation=LinearLayout.HORIZONTAL; gravity=Gravity.CENTER_VERTICAL }
     fun space(parent: LinearLayout, height: Int) { parent.addView(View(this),LinearLayout.LayoutParams(1,d(height))) }
@@ -441,7 +441,7 @@ class MainActivity : Activity() {
     /** An open shelf's head (approved «Полка открыта»): back and filters in the corners, the shelf's name in the middle,
      *  how many books are on it, and a search through this shelf only. */
     private fun shelfHead(list:List<JSONObject>) { val head=FrameLayout(this)
-        head.addView(icon("back","Назад к полкам") { leaveShelf() },FrameLayout.LayoutParams(d(Size.TOUCH),d(Size.TOUCH),Gravity.START or Gravity.CENTER_VERTICAL).apply{marginStart=-d(4)})
+        head.addView(backButton("Назад к полкам") { leaveShelf() },FrameLayout.LayoutParams(d(Size.TOUCH),d(Size.TOUCH),Gravity.START or Gravity.CENTER_VERTICAL).apply{marginStart=-d(4)})
         head.addView(text(title(),Type.H1,fg,true,serif=true).apply{maxLines=1;ellipsize=android.text.TextUtils.TruncateAt.END;gravity=Gravity.CENTER},FrameLayout.LayoutParams(-1,-2,Gravity.CENTER).apply{leftMargin=d(52);rightMargin=d(52)})
         head.addView(icon("sort","Сортировка",action={ sortSheet() }),FrameLayout.LayoutParams(d(Size.TOUCH),d(Size.TOUCH),Gravity.END or Gravity.CENTER_VERTICAL))
         page.addView(head,LinearLayout.LayoutParams(-1,d(46)))
