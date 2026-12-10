@@ -164,8 +164,10 @@ internal enum class Haptic{
     CONFIRM,
     /** Not possible: a limit, an error, an empty field. */
     REJECT,
-    /** A long press: selection, dragging. */
+    /** A long press: selection. */
     LONG,
+    /** Something picked up to be moved (a shelf, a cover), and put down where it was let go. */
+    LIFT,DROP,
     /** A gesture past its point: swipe back, a sheet pulled to close. */
     THRESHOLD;
     fun constant():Int=when(this){
@@ -176,6 +178,8 @@ internal enum class Haptic{
         CONFIRM->if(Build.VERSION.SDK_INT>=30)HapticFeedbackConstants.CONFIRM else HapticFeedbackConstants.VIRTUAL_KEY
         REJECT->if(Build.VERSION.SDK_INT>=30)HapticFeedbackConstants.REJECT else HapticFeedbackConstants.LONG_PRESS
         LONG->HapticFeedbackConstants.LONG_PRESS
+        LIFT->if(Build.VERSION.SDK_INT>=34)HapticFeedbackConstants.DRAG_START else HapticFeedbackConstants.LONG_PRESS
+        DROP->if(Build.VERSION.SDK_INT>=34)HapticFeedbackConstants.GESTURE_END else HapticFeedbackConstants.CLOCK_TICK
         THRESHOLD->if(Build.VERSION.SDK_INT>=34)HapticFeedbackConstants.GESTURE_THRESHOLD_ACTIVATE else HapticFeedbackConstants.CLOCK_TICK}
 }
 internal fun View.haptic(a:MainActivity,kind:Haptic){if(a.prefs.optBoolean("haptics",true))performHapticFeedback(kind.constant())}

@@ -44,7 +44,7 @@ fun MainActivity.edit(value:String="",hint:String="",multi:Boolean=false)=EditTe
 }
 fun MainActivity.segment(labels:List<String>,selected:Int,onSelect:(Int)->Unit):LinearLayout {
     val box=SlidingSegment(this,selected,labels.size)
-    labels.forEachIndexed { i,s -> box.addView(text(s,Type.TEXT).apply { gravity=Gravity.CENTER; minHeight=d(36); isSelected=i==selected; press(this); setOnClickListener { box.choose(i); for(j in 0 until box.childCount) box.getChildAt(j).isSelected=j==i; onSelect(i) } },LinearLayout.LayoutParams(0,-2,1f)) }; return box
+    labels.forEachIndexed { i,s -> box.addView(text(s,Type.TEXT).apply { gravity=Gravity.CENTER; minHeight=d(36); isSelected=i==selected; press(this); setOnClickListener { if(!isSelected)haptic(this@segment,Haptic.SELECT);box.choose(i); for(j in 0 until box.childCount) box.getChildAt(j).isSelected=j==i; onSelect(i) } },LinearLayout.LayoutParams(0,-2,1f)) }; return box
 }
 class SlidingSegment(val a:MainActivity,selected:Int,val count:Int,private val trackColor:Int?=null,private val thumbColor:Int?=null,private val pillRadius:Int=10):LinearLayout(a) {
     private var index=selected.coerceAtLeast(0).toFloat()
@@ -252,10 +252,10 @@ class PolkaSheetBuilder(private val a:MainActivity) {
                     if(!closing){motion?.snap(1f)
                         if(typing){entry={if(!closing)motion?.to(0f)};frame.postDelayed({enter()},450)} else motion?.to(0f)}
                 }else moveSheet(0f)
-                var down=0f; var downAt=0L;var grabbed=0f
+                var down=0f; var downAt=0L;var grabbed=0f;var pastLine=false
                 val drag=View.OnTouchListener { _,e -> if(wide || !cancel) return@OnTouchListener false; when(e.actionMasked) {
-                    MotionEvent.ACTION_DOWN -> { down=e.rawY; downAt=e.eventTime;box.animate().cancel();motion?.stop();grabbed=box.translationY }
-                    MotionEvent.ACTION_MOVE -> {motion?.snap(((grabbed+e.rawY-down)/box.height.coerceAtLeast(1)).coerceIn(0f,1f))}
+                    MotionEvent.ACTION_DOWN -> { down=e.rawY; downAt=e.eventTime;box.animate().cancel();motion?.stop();grabbed=box.translationY;pastLine=false }
+                    MotionEvent.ACTION_MOVE -> {motion?.snap(((grabbed+e.rawY-down)/box.height.coerceAtLeast(1)).coerceIn(0f,1f));val past=grabbed+e.rawY-down>a.d(120);if(past!=pastLine){pastLine=past;box.haptic(a,Haptic.THRESHOLD)}}
                     MotionEvent.ACTION_UP,MotionEvent.ACTION_CANCEL -> { val dy=box.translationY; val speed=dy/maxOf(1,e.eventTime-downAt); if(e.actionMasked==MotionEvent.ACTION_UP && (dy>a.d(120) || speed>.6f*a.resources.displayMetrics.density)) dismiss() else {motion?.snap(dy/box.height.coerceAtLeast(1));if(a.reducedMotion)motion?.snap(0f)else motion?.to(0f)} }
                 }; true }
                 head.setOnTouchListener(drag);frame.grip.setOnTouchListener(drag);frame.drag=drag;box.addOnAttachStateChangeListener(object:View.OnAttachStateChangeListener{override fun onViewAttachedToWindow(v:View){};override fun onViewDetachedFromWindow(v:View){motion?.stop()}})
@@ -427,7 +427,7 @@ class PolkaNavigation(val a:MainActivity):FrameLayout(a) {
     override fun onTouchEvent(e:MotionEvent):Boolean{if(!dragging)return super.onTouchEvent(e)
         when(e.actionMasked){
             MotionEvent.ACTION_MOVE->{val i=under(e.x);if(i!=shown)go(i,true)}
-            MotionEvent.ACTION_UP->{dragging=false;val i=under(e.x);if(i!=selected)choose?.invoke(keys[i]) else if(shown!=selected)go(selected,true)}
+            MotionEvent.ACTION_UP->{dragging=false;val i=under(e.x);if(i!=selected){haptic(a,Haptic.SELECT);choose?.invoke(keys[i])} else if(shown!=selected)go(selected,true)}
             MotionEvent.ACTION_CANCEL->{dragging=false;if(shown!=selected)go(selected,true)}};return true}
 
     fun bind(tab:String,onSelect:(String)->Unit) {

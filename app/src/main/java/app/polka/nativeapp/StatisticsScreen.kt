@@ -106,7 +106,7 @@ internal class StatisticsScreen(private val a:MainActivity,private val data:JSON
         val box=SlidingSegment(a,if(comics)1 else 0,2,Ui.segTrack(light),Ui.segThumb(light),Radius.R24)
         fun tint(i:Int){for(c in 0 until box.childCount)(box.getChildAt(c) as TextView).setTextColor(if(c==i)a.fg else a.muted)}
         listOf("Книги" to ReadingStatistics.BOOKS,"Комиксы" to ReadingStatistics.COMICS).forEachIndexed{i,(name,k)->
-            box.addView(a.text(name,Type.TEXT).apply{gravity=Gravity.CENTER;minHeight=a.d(40);a.press(this);setOnClickListener{if(k!=kind){box.choose(i);tint(i);switchTo(k)}}},LinearLayout.LayoutParams(0,-2,1f))}
+            box.addView(a.text(name,Type.TEXT).apply{gravity=Gravity.CENTER;minHeight=a.d(40);a.press(this);setOnClickListener{if(k!=kind){box.haptic(a,Haptic.SELECT);box.choose(i);tint(i);switchTo(k)}}},LinearLayout.LayoutParams(0,-2,1f))}
         tint(if(comics)1 else 0);return box}
     /** Books ⇄ comics, the way the tabs below hand over (see [ScreenMotion.pushTab]): the old cards fade out shifting a
      *  little toward the side they are left for, and while they do the new ones are built a card a frame (nothing heavy

@@ -439,7 +439,7 @@ internal class StatusGrid(private val a:MainActivity,private val tiles:Map<Strin
         when(e.actionMasked){
             MotionEvent.ACTION_DOWN->{val k=order.indices.firstOrNull{i->e.x>=slotX(i)&&e.x<slotX(i)+cellW&&e.y>=slotY(i)&&e.y<slotY(i)+cellH}?.let{order[it]}?:return false
                 held=k;downX=e.x;downY=e.y;parent?.requestDisallowInterceptTouchEvent(true)
-                val v=tiles.getValue(k);v.bringToFront();v.haptic(a,Haptic.LONG)
+                val v=tiles.getValue(k);v.bringToFront();v.haptic(a,Haptic.LIFT)
                 v.animate().scaleX(1.04f).scaleY(1.04f).translationZ(a.d(14).toFloat()).setDuration(Motion.FAST).setInterpolator(glide).start()}
             MotionEvent.ACTION_MOVE->{val k=held?:return true;val v=tiles.getValue(k);val i=order.indexOf(k)
                 val dx=e.x-downX;val dy=e.y-downY;v.translationX=dx;v.translationY=dy
@@ -456,7 +456,7 @@ internal class StatusGrid(private val a:MainActivity,private val tiles:Map<Strin
             if(key==k){downX+=slotX(j)-slotX(from);downY+=slotY(j)-slotY(from)}
             else v.animate().translationX(0f).translationY(0f).setDuration(Motion.STANDARD).setInterpolator(glide).start()}}
     /** Let go: the held status settles into its place and the order is saved. */
-    private fun drop(){val k=held?:return;held=null
+    private fun drop(){val k=held?:return;held=null;tiles[k]?.haptic(a,Haptic.DROP)
         tiles.getValue(k).animate().translationX(0f).translationY(0f).scaleX(1f).scaleY(1f).translationZ(0f).setDuration(Motion.STANDARD).setInterpolator(glide).start()
         a.prefs.put("statusOrder",JSONArray(order));a.savePreferences()}
 }
@@ -506,7 +506,7 @@ internal class ShelfEditor(private val a:MainActivity,private val page:LinearLay
     private fun touch(r:ShelfRow,e:MotionEvent){if(!r.editing)return
         when(e.actionMasked){
             MotionEvent.ACTION_DOWN->{held=r;from=rows.indexOf(r);target=from;startY=e.rawY;lastY=e.rawY;startScroll=a.scroll.scrollY;slot=r.height+a.d(10)
-                r.parent.requestDisallowInterceptTouchEvent(true);r.haptic(a,Haptic.LONG)
+                r.parent.requestDisallowInterceptTouchEvent(true);r.haptic(a,Haptic.LIFT)
                 r.animate().scaleX(1.03f).scaleY(1.03f).translationZ(a.d(14).toFloat()).setDuration(Motion.FAST).setInterpolator(glide).start()
                 a.scroll.postOnAnimation(edge)}
             MotionEvent.ACTION_MOVE->{lastY=e.rawY;follow()}
@@ -527,7 +527,7 @@ internal class ShelfEditor(private val a:MainActivity,private val page:LinearLay
         if(v!=0f){val before=a.scroll.scrollY;a.scroll.scrollBy(0,v.toInt().let{if(it==0)(if(v>0)1 else -1) else it});if(a.scroll.scrollY!=before)follow()}
         a.scroll.postOnAnimation(this)}}
     /** Put the card where it landed, with no visible jump, and save the order. */
-    private fun drop(h:ShelfRow){if(target!=from){val base=rows.minOf{page.indexOfChild(it)};rows.removeAt(from);rows.add(target,h);page.removeView(h);page.addView(h,base+target)}
+    private fun drop(h:ShelfRow){h.haptic(a,Haptic.DROP);if(target!=from){val base=rows.minOf{page.indexOfChild(it)};rows.removeAt(from);rows.add(target,h);page.removeView(h);page.addView(h,base+target)}
         rows.forEach{it.animate().cancel();it.translationY=0f;it.settleMargin()}
         saveOrder()}
 }

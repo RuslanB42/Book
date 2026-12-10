@@ -52,7 +52,7 @@ internal class ShelfReorder(private val a:MainActivity,private val grid:VirtualG
         // Replay the cell's own drawing on the GPU (same renderer as the grid), so the lifted cover matches it exactly.
         if(android.os.Build.VERSION.SDK_INT>=28)runCatching{val pic=Picture();val c=pic.beginRecording(w+pad*2,h+pad*2);c.translate(pad.toFloat(),pad.toFloat());val a0=view.alpha;view.alpha=1f;view.draw(c);view.alpha=a0;pic.endRecording();ghost!!.setImageDrawable(android.graphics.drawable.PictureDrawable(pic))}
         a.root.overlay.add(shade!!);a.root.overlay.add(ghost!!);position()
-        view.alpha=0f;grid.parent.requestDisallowInterceptTouchEvent(true);view.isPressed=false;view.cancelLongPress();view.haptic(a,Haptic.LONG)
+        view.alpha=0f;grid.parent.requestDisallowInterceptTouchEvent(true);view.isPressed=false;view.cancelLongPress();view.haptic(a,Haptic.LIFT)
         if(!reduced()){shade!!.alpha=0f;ghost!!.animate().scaleX(1.05f).scaleY(1.05f).setDuration(Motion.STANDARD).setInterpolator(MotionSpec.enter).start();shade!!.animate().alpha(1f).scaleX(1.05f).scaleY(1.05f).setDuration(Motion.STANDARD).setInterpolator(MotionSpec.enter).start()}
         a.shelfReorder=this;position();lastFrame=0;grid.postOnAnimation(frame)
     }
@@ -81,6 +81,7 @@ internal class ShelfReorder(private val a:MainActivity,private val grid:VirtualG
         val view=grabbed;val floating=ghost;val changed=items.map{it.str("id")}!=original.map{it.str("id")};val tapped=if(save&&!changed&&!moved)items[from] else null;index=-1;grid.parent?.requestDisallowInterceptTouchEvent(false);landing=true
         val loc=IntArray(2);view?.getLocationOnScreen(loc);val rootAt=IntArray(2);a.root.getLocationOnScreen(rootAt)
         if(save&&changed)commit(items.toList())
+        if(save)grid.haptic(a,Haptic.DROP)
         val done={cleanup();grid.sync();a.flushDeferredRender();tapped?.let{t->onHold?.invoke(t)};Unit}
         val tx=(loc[0]-rootAt[0]-pad).toFloat();val ty=(loc[1]-rootAt[1]-pad).toFloat()
         if(floating==null||reduced()||!grid.isAttachedToWindow)done()else{shade?.animate()?.translationX(tx)?.translationY(ty)?.scaleX(1f)?.scaleY(1f)?.alpha(0f)?.setDuration(Motion.STANDARD)?.setInterpolator(MotionSpec.enter)?.start()

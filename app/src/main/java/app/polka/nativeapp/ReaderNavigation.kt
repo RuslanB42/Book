@@ -37,7 +37,7 @@ internal class ReaderNavigation(private val a:MainActivity,private val r:NativeR
  private fun roundTabs(labels:List<String>):LinearLayout{
   val box=SlidingSegment(a,selected,labels.size,Ui.segTrack(a.light),Ui.segThumb(a.light),Radius.R24)
   fun tint(index:Int){for(i in 0 until box.childCount)(box.getChildAt(i) as TextView).apply{isSelected=i==index;setTextColor(if(isSelected)a.fg else a.muted)}}
-  labels.forEachIndexed{i,s->box.addView(a.text(s,Type.TEXT).apply{gravity=Gravity.CENTER;minHeight=a.d(38);a.press(this);setOnClickListener{if(i!=selected){box.choose(i);tint(i);switchTo(i)}}},LinearLayout.LayoutParams(0,-2,1f))}
+  labels.forEachIndexed{i,s->box.addView(a.text(s,Type.TEXT).apply{gravity=Gravity.CENTER;minHeight=a.d(38);a.press(this);setOnClickListener{if(i!=selected){box.haptic(a,Haptic.SELECT);box.choose(i);tint(i);switchTo(i)}}},LinearLayout.LayoutParams(0,-2,1f))}
   tint(selected);return box
  }
  /** The page goes (a chapter or a note chosen, «‹», Back or a tap on the book): the keyboard and the lifted panel too. */

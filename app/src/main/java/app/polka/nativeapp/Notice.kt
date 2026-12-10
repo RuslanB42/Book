@@ -102,10 +102,13 @@ internal class Notice private constructor(internal val a:MainActivity,private va
     /** The capsule's shape and its contents for a moment of the island motion. */
     private fun pose(g:Float,content:Float){grow=g;card.invalidateOutline();row.alpha=content;row.translationY=a.d(3)*(1f-content)}
 
+    /** What a notice feels like: a light confirm for something done, a firmer reject for a failure; the rest is only seen. */
+    private fun buzz(s:State){when(s.kind){Kind.OK,Kind.COPIED,Kind.SHELF,Kind.DELETED->card.haptic(a,Haptic.CONFIRM);Kind.ERROR,Kind.PARTIAL->card.haptic(a,Haptic.REJECT);else->{}}}
+
     /** First appearance: slides down from beyond the top edge of the display. */
     private fun show(s:State){
         Notice.current?.let{if(it!==this){if(it.a===a)it.dismiss(true) else it.dismissNow()}};Notice.current=this
-        put(s,true)
+        put(s,true);buzz(s)
         val top=a.appInsets.top+a.d(6)-pad
         host.addView(frame,FrameLayout.LayoutParams(-1,-2,Gravity.TOP).apply{topMargin=top;leftMargin=a.d(14)-pad;rightMargin=a.d(14)-pad})
         if(reduced){pose(1f,1f);schedule();return}
@@ -124,6 +127,7 @@ internal class Notice private constructor(internal val a:MainActivity,private va
      *  and the capsule eases to its new height. */
     fun update(s:State){if(leaving)return
         val old=state;if(old==null){show(s);return}
+        if(old.kind!=s.kind)buzz(s)
         if(reduced){put(s,false);schedule();if(s.kind==Kind.ERROR)shake();return}
         val sameText=old.title==s.title&&old.sub==s.sub&&old.action==s.action&&(old.progress==null)==(s.progress==null)
         if(sameText||card.width==0){put(s,false);schedule();return}

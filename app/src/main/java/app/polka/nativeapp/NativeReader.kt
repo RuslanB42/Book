@@ -416,7 +416,7 @@ class NativeReader(private val a:MainActivity, override val book:JSONObject, pri
         val raw=(dy*.7f).coerceAtLeast(0f);val extra=if(raw<=span)raw else span+(raw-span)*.12f
         ribbon.set(base+extra,ribbon.restX())
         val reached=dy>=a.d(BookmarkRibbon.THRESHOLD_DP)
-        if(reached!=pullReached){pullReached=reached;view.haptic(a,Haptic.SELECT)}
+        if(reached!=pullReached){pullReached=reached;view.haptic(a,Haptic.THRESHOLD)}
     }
     private fun endPull(commit:Boolean){
         pulling=false;val reached=pullReached;pullReached=false
@@ -436,7 +436,7 @@ class NativeReader(private val a:MainActivity, override val book:JSONObject, pri
         ribbon.visibility=if(paged()&&!editorOpen&&curl==null)View.VISIBLE else View.INVISIBLE
         if(!pulling)ribbon.settle(if(on)ribbon.rest else 0f,on,animate)
     }
-    fun addBookmark() { val list=book.optJSONArray("bookmarks")?.objects().orEmpty().toMutableList(); val offset=if(paged()) pageBase() else body.layout?.let { it.getLineStart(it.getLineForVertical(scroll.scrollY)) } ?: 0; val existing=currentBookmarks().map{it.str("id")}.toSet(); if(existing.isNotEmpty()) list.removeAll{it.str("id") in existing} else list.add(JSONObject().put("id",uid()).put("ch",chapter).put("block",0).put("nativeOffset",offset).put("text",chapters.getJSONObject(chapter).str("title")).put("nativeFraction",fraction()).put("page",if(paged())pageIndex+1 else 0).put("at",System.currentTimeMillis())); book.put("bookmarks",JSONArray(list)); persist(); syncBookmark(true); view.haptic(a,Haptic.SELECT) }
+    fun addBookmark() { view.haptic(a,Haptic.CONFIRM); val list=book.optJSONArray("bookmarks")?.objects().orEmpty().toMutableList(); val offset=if(paged()) pageBase() else body.layout?.let { it.getLineStart(it.getLineForVertical(scroll.scrollY)) } ?: 0; val existing=currentBookmarks().map{it.str("id")}.toSet(); if(existing.isNotEmpty()) list.removeAll{it.str("id") in existing} else list.add(JSONObject().put("id",uid()).put("ch",chapter).put("block",0).put("nativeOffset",offset).put("text",chapters.getJSONObject(chapter).str("title")).put("nativeFraction",fraction()).put("page",if(paged())pageIndex+1 else 0).put("at",System.currentTimeMillis())); book.put("bookmarks",JSONArray(list)); persist(); syncBookmark(true); view.haptic(a,Haptic.SELECT) }
     fun jumpProgress(pct:Double) { markJump(); val total=chapters.objects().sumOf { it.optInt("len") }.coerceAtLeast(1); var at=(pct*total).toInt(); var next=0; while(next<chapters.length()-1 && at>=chapters.getJSONObject(next).optInt("len")) { at-=chapters.getJSONObject(next).optInt("len"); next++ }; changeChapter(next); val offset=at; body.post { jumpOffset(offset); save() } }
     fun navigation(tab:Int=0){ReaderNavigation(a,this,tab).show()}
     fun contents()=content.optJSONArray("toc")?.objects().orEmpty().ifEmpty{chapters.objects().mapIndexed{index,ch->ch.copyJson().put("ch",index)}}

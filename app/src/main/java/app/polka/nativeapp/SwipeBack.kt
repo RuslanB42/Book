@@ -24,7 +24,7 @@ internal interface SwipeClosable{
  * sideways itself, and never from the very edge, which belongs to Android's own back.
  */
 internal class SwipeBack(private val a:MainActivity){
-    private var x0=0f;private var y0=0f;private var tracking=false;private var active=false;private var velocity:VelocityTracker?=null
+    private var pastThird=false;private var x0=0f;private var y0=0f;private var tracking=false;private var active=false;private var velocity:VelocityTracker?=null
     private val slop=ViewConfiguration.get(a).scaledTouchSlop
     /** What the swipe takes away and what is done once it has gone. */
     private fun target():Pair<View,()->Unit>?{if(a.reader!=null||a.addMenu!=null||a.goalRoad!=null||a.tierList!=null)return null
@@ -52,8 +52,9 @@ internal class SwipeBack(private val a:MainActivity){
             MotionEvent.ACTION_MOVE->if(tracking){velocity?.addMovement(e);val dx=e.rawX-x0;val dy=e.rawY-y0
                 if(!active){if(kotlin.math.abs(dy)>slop&&kotlin.math.abs(dy)>kotlin.math.abs(dx))tracking=false
                     else if(dx>slop*1.5f&&dx>kotlin.math.abs(dy)*1.6f){active=true;x0=e.rawX;cancelChildren()}}
-                if(active){val x=maxOf(0f,e.rawX-x0);closable?.swipeMove(x)?:move(x);return true}}
-            MotionEvent.ACTION_UP,MotionEvent.ACTION_CANCEL->{val was=active;active=false
+                if(active){val x=maxOf(0f,e.rawX-x0);closable?.swipeMove(x)?:move(x)
+                    val past=x>a.root.width/3f;if(past!=pastThird){pastThird=past;a.root.haptic(a,Haptic.THRESHOLD)};return true}}
+            MotionEvent.ACTION_UP,MotionEvent.ACTION_CANCEL->{val was=active;active=false;pastThird=false
                 if(was&&tracking){velocity?.addMovement(e);velocity?.computeCurrentVelocity(1000);val vx=velocity?.xVelocity?:0f;val dx=if(closable!=null)e.rawX-x0 else view?.translationX?:0f
                     val w=a.root.width.toFloat();val go=e.actionMasked==MotionEvent.ACTION_UP&&(dx>w/3||vx>a.d(900))
                     val c=closable;if(c!=null){closable=null;view=null;c.swipeEnd(go)} else if(go)leave() else back()}

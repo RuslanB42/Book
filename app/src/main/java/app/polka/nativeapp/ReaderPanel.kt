@@ -140,7 +140,7 @@ internal class ReaderPanel(private val a:MainActivity,private val surface:Linear
     /** Opens the top page to the whole reader, or closes it back to its usual part of the screen (the rows follow on the spring). */
     fun setExpanded(on:Boolean){
         val shown=top();if(on==expanded||shown===main)return
-        expanded=on
+        expanded=on;surface.haptic(a,Haptic.THRESHOLD)
         clock?.cancel();settle?.invoke();settle=null
         val lp=stage.layoutParams;val startH=stage.height
         (shown.tag as? Layer)?.fit()

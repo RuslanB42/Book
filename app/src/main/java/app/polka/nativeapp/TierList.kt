@@ -317,7 +317,7 @@ internal class TierListOverlay(private val a:MainActivity,private val model:Read
         frame.addView(fl,FrameLayout.LayoutParams(r.width().toInt(),r.height().toInt()));fl.translationX=r.left;fl.translationY=r.top
         val sc=if(row.k==5)1.45f else 1.2f
         if(motion)fl.animate().scaleX(sc).scaleY(sc).rotation(-4f).setDuration(Motion.FAST).setInterpolator(MotionSpec.enter).start() else {fl.scaleX=sc;fl.scaleY=sc}
-        frame.haptic(a,Haptic.LONG)
+        frame.haptic(a,Haptic.LIFT)
         drag=Drag(b,fl,hole,frame.lastX-r.left,frame.lastY-r.top,row,row.k)
         if(row.k<5)row.light(true,motion)
         frame.postOnAnimation(edgeScroll)
@@ -343,7 +343,7 @@ internal class TierListOverlay(private val a:MainActivity,private val model:Read
         val v=when{y<top->-((top-y)/edge).coerceIn(0f,1f)*a.d(14);y>bottom->((y-bottom)/edge).coerceIn(0f,1f)*a.d(14);else->0f}
         if(v!=0f){scroll.scrollBy(0,v.toInt());aim(frame.lastX,frame.lastY)}
         frame.postOnAnimation(this)}}
-    private fun drop(){val d=drag?:return
+    private fun drop(){val d=drag?:return;frame.haptic(a,Haptic.DROP)
         val flow=d.hole.parent as? FlowRow;val target=d.row
         val r=where(d.hole)
         fun settle(){val f=d.hole.parent as? FlowRow;val i=f?.indexOfChild(d.hole)?:-1
