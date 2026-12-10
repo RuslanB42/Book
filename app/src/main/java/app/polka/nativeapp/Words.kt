@@ -220,7 +220,7 @@ internal class TypefaceSpanCompat(private val face:Typeface):android.text.style.
 
 private fun MainActivity.plainButton(kind:String,desc:String,fn:()->Unit)=FrameLayout(this).apply{
     isClickable=true;contentDescription=desc;press(this);setOnClickListener{fn()}
-    addView(LineIcon(this@roundButton,kind,fg).apply{this.size=20f},FrameLayout.LayoutParams(-1,-1))}
+    addView(LineIcon(this@plainButton,kind,fg).apply{this.size=20f},FrameLayout.LayoutParams(-1,-1))}
 private val MainActivity.mint get()=Palette.right(light)
 private val MainActivity.rose get()=Palette.wrong(light)
 
