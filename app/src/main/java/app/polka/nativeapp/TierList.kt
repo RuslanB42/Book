@@ -84,6 +84,12 @@ internal class TierLetter(private val a:MainActivity,private val k:Int,size:Floa
         importantForAccessibility=IMPORTANT_FOR_ACCESSIBILITY_NO;setLayerType(LAYER_TYPE_SOFTWARE,null)
         // the gradient is drawn through the text colour's alpha: the theme's default text colour is see-through and faded the letters
         setTextColor(Color.WHITE)}
+    private var lightK=0f;private var lightClock:android.animation.ValueAnimator?=null
+    /** The letter of the row a lifted book is over glows in the row's colour (on the dark page; on a light one the row's band alone shows it). */
+    fun lightUp(on:Boolean,motion:Boolean){if(a.light)return;val c2=Tiers.tone(a,k).second;lightClock?.cancel()
+        fun set(v:Float){lightK=v;if(v<=.01f)setShadowLayer(0f,0f,0f,0) else setShadowLayer(a.d(16)*v,0f,0f,Ui.alpha(c2,(0xb0*v).toInt()))}
+        if(!motion){set(if(on)1f else 0f);return}
+        lightClock=android.animation.ValueAnimator.ofFloat(lightK,if(on)1f else 0f).apply{duration=Motion.STANDARD;interpolator=MotionSpec.enter;addUpdateListener{set(it.animatedValue as Float)};start()}}
     override fun onSizeChanged(w:Int,h:Int,ow:Int,oh:Int){super.onSizeChanged(w,h,ow,oh);val (c1,c2)=Tiers.tone(a,k)
         paint.shader=LinearGradient(0f,0f,0f,h.toFloat(),c1,c2,Shader.TileMode.CLAMP)
         if(glow&&!a.light)setShadowLayer(a.d(14).toFloat(),0f,0f,Ui.alpha(c2,0x66)) else setShadowLayer(0f,0f,0f,0)}
@@ -121,13 +127,13 @@ internal class TierRow(private val a:MainActivity,val k:Int,val covers:FlowRow):
         addView(covers,LayoutParams(0,-2,1f).apply{marginStart=a.d(4)})
         val (_,c2)=if(k<5)Tiers.tone(a,k) else (Palette.untiered to Palette.untiered)
         val g=GradientDrawable(GradientDrawable.Orientation.LEFT_RIGHT,intArrayOf(Ui.alpha(c2,0x26),Ui.alpha(c2,0x0a),Ui.alpha(c2,0x05))).apply{cornerRadius=a.d(Radius.R20).toFloat();setStroke(a.d(1),Ui.alpha(c2,0x40))}
-        band=InsetDrawable(g,a.d(8),a.d(2),a.d(8),a.d(2)).apply{alpha=0};background=band}
+        band=InsetDrawable(g,a.d(8),a.d(2),a.d(8),a.d(2)).apply{alpha=0};background=band
+        // after the background: it has padding of its own, which would replace this one (the covers sat 2 dp under the line and 26 above the next)
+        setPadding(a.d(8),a.d(14),a.d(8),a.d(14))}
     fun light(on:Boolean,motion:Boolean){if(on==lit)return;lit=on;invalidate()
+        ((getChildAt(0) as? ViewGroup)?.getChildAt(0) as? TierLetter)?.lightUp(on,motion)
         if(!motion){band.alpha=if(on)255 else 0;return}
         android.animation.ValueAnimator.ofInt(band.alpha,if(on)255 else 0).apply{duration=if(on)Motion.STANDARD else Motion.STANDARD;addUpdateListener{band.alpha=it.animatedValue as Int}}.start()}
-    /** The letter swells a little and settles: a book has landed in this row. */
-    fun pulse(){val letter=(getChildAt(0) as? ViewGroup)?.getChildAt(0)?:return;letter.animate().cancel()
-        letter.animate().scaleX(1.22f).scaleY(1.22f).setDuration(Motion.FAST).setInterpolator(MotionSpec.enter).withEndAction{letter.animate().scaleX(1f).scaleY(1f).setDuration(Motion.EMPHASIS).setInterpolator(Motion.response.interpolator).start()}.start()}
     override fun onDraw(c:Canvas){super.onDraw(c);if(k in 1..4&&!lit)c.drawRect(a.d(100).toFloat(),0f,(width-a.d(18)).toFloat(),a.d(1).toFloat(),hair)}
 }
 
@@ -202,6 +208,11 @@ internal class TierListOverlay(private val a:MainActivity,private val model:Read
         a.press(cv)
         a.observeBook(cv,b.str("id")){fresh->replaceJson(b,fresh);if(drag==null&&shown[b.str("id")]!=Tiers.of(b))frame.removeCallbacks(rebindTask).also{frame.postDelayed(rebindTask,120)}}
         return cv}
+    /** Where the statistics page under the list was scrolled to: the page is rebuilt behind the list when a rating is saved, and must be put back. */
+    private val statsY=(a.profileOverlay as? ScrollView)?.scrollY?:0
+    private fun keepStats(){val sv=a.profileOverlay as? ScrollView?:return;if(statsY==0&&sv.scrollY==0)return;sv.scrollTo(0,statsY)
+        sv.viewTreeObserver.addOnPreDrawListener(object:ViewTreeObserver.OnPreDrawListener{override fun onPreDraw():Boolean{sv.viewTreeObserver.removeOnPreDrawListener(this)
+            if(sv.scrollY==statsY)return true;sv.scrollTo(0,statsY);return false}})}
     private val rebindTask=Runnable{if(drag==null&&!closing)bind(true)}
     private fun cellSize(small:Boolean)=if(small)Pair(a.d(40),a.d(60)) else Pair(a.d(48),a.d(72))
     private fun sizeOf(b:JSONObject,small:Boolean)=if(Tiers.isSeries(b))SeriesFan.size(a,small) else cellSize(small)
@@ -307,7 +318,7 @@ internal class TierListOverlay(private val a:MainActivity,private val model:Read
     }
 
     // ───── dragging ─────
-    private class Drag(val book:JSONObject,val float:View,val hole:View,val dx:Float,val dy:Float,var row:TierRow,val from:Int,val index:Int){var scripted=false}
+    private class Drag(val book:JSONObject,val float:View,val hole:View,val dx:Float,val dy:Float,var row:TierRow,val from:Int){var scripted=false}
     private var drag:Drag?=null
     private fun where(v:View):RectF{val l=IntArray(2);v.getLocationInWindow(l);val f=IntArray(2);frame.getLocationInWindow(f)
         val x=(l[0]-f[0]).toFloat();val y=(l[1]-f[1]).toFloat();return RectF(x,y,x+v.width,y+v.height)}
@@ -315,14 +326,14 @@ internal class TierListOverlay(private val a:MainActivity,private val model:Read
         val flow=cv.parent as? FlowRow?:return;val row=rows.firstOrNull{it.covers===flow}?:return
         val r=where(cv);val idx=flow.indexOfChild(cv)
         val (w,h)=sizeOf(b,row.k==5)
-        val hole=View(a).apply{background=slot(row.k)}
+        val hole=View(a)
         flow.removeView(cv);flow.addView(hole,idx,ViewGroup.LayoutParams(w,h))
         val fl=(if(Tiers.isSeries(b))SeriesFan(a,Tiers.members[b.str("id")].orEmpty(),row.k==5) else CoverView(a,b,a.cover(b))).apply{elevation=a.d(16).toFloat();pivotX=r.width()/2;pivotY=r.height()/2}
         frame.addView(fl,FrameLayout.LayoutParams(r.width().toInt(),r.height().toInt()));fl.translationX=r.left;fl.translationY=r.top
         val sc=if(row.k==5)1.45f else 1.2f
         if(motion)fl.animate().scaleX(sc).scaleY(sc).rotation(-4f).setDuration(Motion.FAST).setInterpolator(MotionSpec.enter).start() else {fl.scaleX=sc;fl.scaleY=sc}
         frame.haptic(a,Haptic.LIFT)
-        drag=Drag(b,fl,hole,frame.lastX-r.left,frame.lastY-r.top,row,row.k,idx)
+        drag=Drag(b,fl,hole,frame.lastX-r.left,frame.lastY-r.top,row,row.k)
         if(row.k<5)row.light(true,motion)
         frame.postOnAnimation(edgeScroll)
     }
@@ -337,13 +348,10 @@ internal class TierListOverlay(private val a:MainActivity,private val model:Read
         for(i in 0 until flow.childCount){val ch=flow.getChildAt(i);if(ch===d.hole)continue;val r=where(ch)
             if(y>r.bottom+a.d(4)||(y>=r.top-a.d(4)&&x>r.centerX()))idx++}
         goTo(target,idx)}
-    /** The empty place of the lifted book: a dashed outline in the row's colour, so it is seen where the book will land. */
-    private fun slot(k:Int):GradientDrawable{val c=if(k<5)Tiers.tone(a,k).second else Palette.untiered
-        return GradientDrawable().apply{cornerRadius=a.d(6).toFloat();setColor(Ui.alpha(c,0x1a));setStroke(a.d(1),Ui.alpha(c,0x66),a.d(4).toFloat(),a.d(3).toFloat())}}
     /** Moves the empty place to place [at] of [target]'s row. */
     private fun goTo(target:TierRow,at:Int){val d=drag?:return;val flow=target.covers
         if(target!==d.row){d.row.light(false,motion);d.row=target;if(target.k<5)target.light(true,motion);frame.haptic(a,Haptic.SELECT)
-            val small=target.k==5;d.hole.background=slot(target.k);d.float.animate().scaleX(if(small)1.45f else 1.2f).scaleY(if(small)1.45f else 1.2f).setDuration(Motion.FAST).setInterpolator(MotionSpec.enter).start()}
+            val small=target.k==5;d.float.animate().scaleX(if(small)1.45f else 1.2f).scaleY(if(small)1.45f else 1.2f).setDuration(Motion.FAST).setInterpolator(MotionSpec.enter).start()}
         val cur=d.hole.parent as? FlowRow
         if(cur!==flow||cur.indexOfChild(d.hole)!=at){cur?.removeView(d.hole);val (w,h)=sizeOf(d.book,target.k==5)
             flow.addView(d.hole,at.coerceAtMost(flow.childCount),ViewGroup.LayoutParams(w,h));if(cur===flow)frame.haptic(a,Haptic.SELECT)}}
@@ -360,8 +368,7 @@ internal class TierListOverlay(private val a:MainActivity,private val model:Read
             f?.removeView(d.hole);frame.removeView(d.float);d.row.light(false,motion);drag=null
             if(f==null||i<0){bind(false);return}
             val small=target.k==5;val (w,h)=sizeOf(d.book,small);f.addView(cell(d.book,small),i,ViewGroup.LayoutParams(w,h))
-            commit(d.book,target,f)
-            if(target.k!=d.from||i!=d.index)land(f,i,target.k)}
+            commit(d.book,target,f)}
         if(flow==null){settle();return}
         if(!motion){settle();return}
         val small=target.k==5;val w=d.float.width.coerceAtLeast(1).toFloat();val hgt=d.float.height.coerceAtLeast(1).toFloat();val sw=r.width()/w
@@ -369,17 +376,6 @@ internal class TierListOverlay(private val a:MainActivity,private val model:Read
         d.float.animate().translationX(r.left-(w-r.width())/2).translationY(r.top-(hgt-r.height())/2).scaleX(sw).scaleY(sw).rotation(0f).alpha(if(small).6f else 1f)
             .setDuration(Motion.STANDARD).setInterpolator(MotionSpec.enter).withEndAction{settle()}.start()
     }
-    /** A glow in the row's colour round the book that has just come to rest in a new place, and a swell of the row's letter. */
-    private fun land(f:FlowRow,i:Int,k:Int){if(!motion)return;val v=f.getChildAt(i)?:return
-        v.post{if(!v.isAttachedToWindow||closing)return@post
-            val c=if(k<5)Tiers.tone(a,k).second else Palette.untiered
-            val r=where(v);val s=max(r.width(),r.height())*2.4f
-            val halo=View(a).apply{background=GradientDrawable().apply{gradientType=GradientDrawable.RADIAL_GRADIENT;gradientRadius=s/2;setGradientCenter(.5f,.5f)
-                colors=intArrayOf(Ui.alpha(c,0x70),Ui.alpha(c,0x30),Ui.alpha(c,0x00))};alpha=0f;scaleX=.7f;scaleY=.7f}
-            frame.addView(halo,FrameLayout.LayoutParams(s.toInt(),s.toInt()).apply{leftMargin=(r.centerX()-s/2).toInt();topMargin=(r.centerY()-s/2).toInt()})
-            halo.animate().alpha(1f).scaleX(1f).scaleY(1f).setDuration(Motion.STANDARD).setInterpolator(MotionSpec.enter).withEndAction{
-                halo.animate().alpha(0f).scaleX(1.25f).scaleY(1.25f).setDuration(Motion.LONG).setInterpolator(MotionSpec.exit).withEndAction{frame.removeView(halo)}.start()}.start()
-            rows.firstOrNull{it.k==k}?.pulse()}}
     /** A book without a rating, tapped: the five tiers to put it in (it flies there), or its card. */
     private fun placeMenu(cv:View,b:JSONObject){if(menu!=null||drag!=null||closing||share!=null)return
         val layer=FrameLayout(a).apply{isClickable=true;setOnClickListener{closeMenu()}}
@@ -420,13 +416,13 @@ internal class TierListOverlay(private val a:MainActivity,private val model:Read
     }
 
     /** The main screen is rebuilt when a book is saved (a rating set here): the list stays open on top of it. */
-    fun reattach(){if(closing||frame.parent===a.root)return;(frame.parent as? ViewGroup)?.removeView(frame);a.root.addView(frame,FrameLayout.LayoutParams(-1,-1))}
+    fun reattach(){keepStats();if(closing||frame.parent===a.root)return;(frame.parent as? ViewGroup)?.removeView(frame);a.root.addView(frame,FrameLayout.LayoutParams(-1,-1))}
     fun back(){if(menu!=null)closeMenu() else if(share!=null)closeShare() else close()}
     fun close(){if(closing)return;closing=true;closeShare();closeMenu()
         val d=drag;if(d!=null){frame.removeView(d.float);drag=null}
         fun done(){(frame.parent as? ViewGroup)?.removeView(frame);if(a.tierList===this)a.tierList=null;poster?.recycle();poster=null}
         // the card under the list is brought up to date first, so the list folds back into the new picture
-        onClose()
+        keepStats();onClose();keepStats()
         if(!motion){done();return}
         morph.close{done()}}
     // a swipe back: only over the list itself (no menu, picture or dragged book over it)

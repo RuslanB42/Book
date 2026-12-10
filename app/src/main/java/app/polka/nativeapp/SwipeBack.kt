@@ -51,7 +51,7 @@ internal class SwipeBack(private val a:MainActivity){
                 if(t!=null&&depth==null&&e.rawX>edge&&!sideways(t.first,e.rawX.toInt(),e.rawY.toInt())){view=t.first;gone=t.second;tracking=true;x0=e.rawX;y0=e.rawY;velocity?.recycle();velocity=VelocityTracker.obtain();velocity?.addMovement(e)}}
             MotionEvent.ACTION_MOVE->if(tracking){velocity?.addMovement(e);val dx=e.rawX-x0;val dy=e.rawY-y0
                 if(!active){if(kotlin.math.abs(dy)>slop&&kotlin.math.abs(dy)>kotlin.math.abs(dx))tracking=false
-                    else if(dx>slop*1.5f&&dx>kotlin.math.abs(dy)*1.6f){active=true;x0=e.rawX;cancelChildren()}}
+                    else if(dx>slop*1.5f&&dx>kotlin.math.abs(dy)*1.6f){if(closable?.swipeReady()==false)tracking=false else{active=true;x0=e.rawX;cancelChildren()}}}
                 if(active){val x=maxOf(0f,e.rawX-x0);closable?.swipeMove(x)?:move(x)
                     val past=x>a.root.width/3f;if(past!=pastThird){pastThird=past;a.root.haptic(a,Haptic.THRESHOLD)};return true}}
             MotionEvent.ACTION_UP,MotionEvent.ACTION_CANCEL->{val was=active;active=false;pastThird=false
