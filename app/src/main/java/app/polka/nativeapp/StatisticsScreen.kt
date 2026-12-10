@@ -452,7 +452,7 @@ internal class StatisticsScreen(private val a:MainActivity,private val data:JSON
         fun bind(){box.removeAllViews()
             val y=if(today.year in ys)today.year else ys.first()
             val top=a.line().apply{gravity=Gravity.CENTER_VERTICAL}
-            top.addView(kicker("Тир-лист $y"),LinearLayout.LayoutParams(0,-2,1f))
+            top.addView(kicker("Тир-лист"),LinearLayout.LayoutParams(0,-2,1f))
             // the same full-screen button as on «Цель на год»
             top.addView(FrameLayout(a).apply{isClickable=true;contentDescription="Открыть тир-лист";setOnClickListener{box.performClick()}
                 background=GradientDrawable().apply{shape=GradientDrawable.OVAL;setColor(Ui.fill(light))}

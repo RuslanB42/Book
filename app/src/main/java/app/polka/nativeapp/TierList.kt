@@ -111,18 +111,23 @@ internal class TierRow(private val a:MainActivity,val k:Int,val covers:FlowRow):
     private val band:InsetDrawable
     var lit=false;private set
     init{orientation=HORIZONTAL;clipChildren=false;clipToPadding=false;setWillNotDraw(false)
-        setPadding(a.d(8),a.d(11),a.d(18),a.d(11));minimumHeight=a.d(100)
-        val label=a.column().apply{gravity=Gravity.CENTER_HORIZONTAL;setPadding(0,a.d(4),0,0)}
-        if(k<5){label.addView(TierLetter(a,k,40f,false),LinearLayout.LayoutParams(-2,a.d(50)))
-            label.addView(a.text(Tiers.names[k],Type.CAPTION,a.muted).apply{maxLines=1;gravity=Gravity.CENTER;setPadding(0,a.d(4),0,0)})}
+        setPadding(a.d(8),a.d(14),a.d(18),a.d(14));minimumHeight=a.d(100)
+        val label=a.column().apply{gravity=Gravity.CENTER_HORIZONTAL}
+        if(k<5){label.addView(TierLetter(a,k,40f,false),LinearLayout.LayoutParams(-2,a.d(48)))
+            // the longest name («Не понравились») shrinks to the label's width instead of being cut
+            label.addView(a.text(Tiers.names[k],Type.CAPTION,a.muted).apply{maxLines=1;gravity=Gravity.CENTER;setPadding(0,a.d(2),0,0)
+                androidx.core.widget.TextViewCompat.setAutoSizeTextTypeUniformWithConfiguration(this,8,Type.CAPTION.toInt(),1,android.util.TypedValue.COMPLEX_UNIT_SP)},LinearLayout.LayoutParams(-1,-2))}
         addView(label,LayoutParams(a.d(84),-2))
-        addView(covers,LayoutParams(0,-2,1f).apply{marginStart=a.d(4);topMargin=a.d(2)})
+        addView(covers,LayoutParams(0,-2,1f).apply{marginStart=a.d(4)})
         val (_,c2)=if(k<5)Tiers.tone(a,k) else (Palette.untiered to Palette.untiered)
         val g=GradientDrawable(GradientDrawable.Orientation.LEFT_RIGHT,intArrayOf(Ui.alpha(c2,0x26),Ui.alpha(c2,0x0a),Ui.alpha(c2,0x05))).apply{cornerRadius=a.d(Radius.R20).toFloat();setStroke(a.d(1),Ui.alpha(c2,0x40))}
         band=InsetDrawable(g,a.d(8),a.d(2),a.d(8),a.d(2)).apply{alpha=0};background=band}
     fun light(on:Boolean,motion:Boolean){if(on==lit)return;lit=on;invalidate()
         if(!motion){band.alpha=if(on)255 else 0;return}
         android.animation.ValueAnimator.ofInt(band.alpha,if(on)255 else 0).apply{duration=if(on)Motion.STANDARD else Motion.STANDARD;addUpdateListener{band.alpha=it.animatedValue as Int}}.start()}
+    /** The letter swells a little and settles: a book has landed in this row. */
+    fun pulse(){val letter=(getChildAt(0) as? ViewGroup)?.getChildAt(0)?:return;letter.animate().cancel()
+        letter.animate().scaleX(1.22f).scaleY(1.22f).setDuration(Motion.FAST).setInterpolator(MotionSpec.enter).withEndAction{letter.animate().scaleX(1f).scaleY(1f).setDuration(Motion.EMPHASIS).setInterpolator(Motion.response.interpolator).start()}.start()}
     override fun onDraw(c:Canvas){super.onDraw(c);if(k in 1..4&&!lit)c.drawRect(a.d(100).toFloat(),0f,(width-a.d(18)).toFloat(),a.d(1).toFloat(),hair)}
 }
 
@@ -190,9 +195,9 @@ internal class TierListOverlay(private val a:MainActivity,private val model:Read
     private fun cell(b:JSONObject,small:Boolean=false):View{
         if(Tiers.isSeries(b)){val issues=Tiers.members[b.str("id")].orEmpty()
             return SeriesFan(a,issues,small).apply{tag=b;contentDescription="${b.str("title")}, ${issues.size} вып.";isClickable=true;isLongClickable=true;if(small)alpha=.6f
-                setOnClickListener{openSeries(b)};setOnLongClickListener{startDrag(this,b);true};a.press(this)}}
+                setOnClickListener{if(tierOf(b)<0)placeMenu(this,b) else openSeries(b)};setOnLongClickListener{startDrag(this,b);true};a.press(this)}}
         val cv=CoverView(a,b,a.cover(b)).apply{tag=b;contentDescription=b.str("title");isClickable=true;isLongClickable=true;if(small)alpha=.6f}
-        cv.setOnClickListener{a.detail(b,cv)}
+        cv.setOnClickListener{if(tierOf(b)<0)placeMenu(cv,b) else a.detail(b,cv)}
         cv.setOnLongClickListener{startDrag(cv,b);true}
         a.press(cv)
         a.observeBook(cv,b.str("id")){fresh->replaceJson(b,fresh);if(drag==null&&shown[b.str("id")]!=Tiers.of(b))frame.removeCallbacks(rebindTask).also{frame.postDelayed(rebindTask,120)}}
@@ -302,7 +307,7 @@ internal class TierListOverlay(private val a:MainActivity,private val model:Read
     }
 
     // ───── dragging ─────
-    private class Drag(val book:JSONObject,val float:View,val hole:View,val dx:Float,val dy:Float,var row:TierRow,val from:Int)
+    private class Drag(val book:JSONObject,val float:View,val hole:View,val dx:Float,val dy:Float,var row:TierRow,val from:Int,val index:Int){var scripted=false}
     private var drag:Drag?=null
     private fun where(v:View):RectF{val l=IntArray(2);v.getLocationInWindow(l);val f=IntArray(2);frame.getLocationInWindow(f)
         val x=(l[0]-f[0]).toFloat();val y=(l[1]-f[1]).toFloat();return RectF(x,y,x+v.width,y+v.height)}
@@ -310,18 +315,18 @@ internal class TierListOverlay(private val a:MainActivity,private val model:Read
         val flow=cv.parent as? FlowRow?:return;val row=rows.firstOrNull{it.covers===flow}?:return
         val r=where(cv);val idx=flow.indexOfChild(cv)
         val (w,h)=sizeOf(b,row.k==5)
-        val hole=View(a)
+        val hole=View(a).apply{background=slot(row.k)}
         flow.removeView(cv);flow.addView(hole,idx,ViewGroup.LayoutParams(w,h))
         val fl=(if(Tiers.isSeries(b))SeriesFan(a,Tiers.members[b.str("id")].orEmpty(),row.k==5) else CoverView(a,b,a.cover(b))).apply{elevation=a.d(16).toFloat();pivotX=r.width()/2;pivotY=r.height()/2}
         frame.addView(fl,FrameLayout.LayoutParams(r.width().toInt(),r.height().toInt()));fl.translationX=r.left;fl.translationY=r.top
         val sc=if(row.k==5)1.45f else 1.2f
         if(motion)fl.animate().scaleX(sc).scaleY(sc).rotation(-4f).setDuration(Motion.FAST).setInterpolator(MotionSpec.enter).start() else {fl.scaleX=sc;fl.scaleY=sc}
         frame.haptic(a,Haptic.LIFT)
-        drag=Drag(b,fl,hole,frame.lastX-r.left,frame.lastY-r.top,row,row.k)
+        drag=Drag(b,fl,hole,frame.lastX-r.left,frame.lastY-r.top,row,row.k,idx)
         if(row.k<5)row.light(true,motion)
         frame.postOnAnimation(edgeScroll)
     }
-    private fun dragEvent(e:MotionEvent){val d=drag?:return
+    private fun dragEvent(e:MotionEvent){val d=drag?:return;if(d.scripted)return
         when(e.actionMasked){
             MotionEvent.ACTION_MOVE->{d.float.translationX=e.x-d.dx;d.float.translationY=e.y-d.dy;aim(e.x,e.y)}
             MotionEvent.ACTION_UP,MotionEvent.ACTION_CANCEL->drop()}}
@@ -331,13 +336,19 @@ internal class TierListOverlay(private val a:MainActivity,private val model:Read
         val flow=target.covers;var idx=0
         for(i in 0 until flow.childCount){val ch=flow.getChildAt(i);if(ch===d.hole)continue;val r=where(ch)
             if(y>r.bottom+a.d(4)||(y>=r.top-a.d(4)&&x>r.centerX()))idx++}
+        goTo(target,idx)}
+    /** The empty place of the lifted book: a dashed outline in the row's colour, so it is seen where the book will land. */
+    private fun slot(k:Int):GradientDrawable{val c=if(k<5)Tiers.tone(a,k).second else Palette.untiered
+        return GradientDrawable().apply{cornerRadius=a.d(6).toFloat();setColor(Ui.alpha(c,0x1a));setStroke(a.d(1),Ui.alpha(c,0x66),a.d(4).toFloat(),a.d(3).toFloat())}}
+    /** Moves the empty place to place [at] of [target]'s row. */
+    private fun goTo(target:TierRow,at:Int){val d=drag?:return;val flow=target.covers
         if(target!==d.row){d.row.light(false,motion);d.row=target;if(target.k<5)target.light(true,motion);frame.haptic(a,Haptic.SELECT)
-            val small=target.k==5;d.float.animate().scaleX(if(small)1.45f else 1.2f).scaleY(if(small)1.45f else 1.2f).setDuration(Motion.FAST).setInterpolator(MotionSpec.enter).start()}
+            val small=target.k==5;d.hole.background=slot(target.k);d.float.animate().scaleX(if(small)1.45f else 1.2f).scaleY(if(small)1.45f else 1.2f).setDuration(Motion.FAST).setInterpolator(MotionSpec.enter).start()}
         val cur=d.hole.parent as? FlowRow
-        if(cur!==flow||cur.indexOfChild(d.hole)!=idx){cur?.removeView(d.hole);val (w,h)=sizeOf(d.book,target.k==5)
-            flow.addView(d.hole,idx.coerceAtMost(flow.childCount),ViewGroup.LayoutParams(w,h))}}
+        if(cur!==flow||cur.indexOfChild(d.hole)!=at){cur?.removeView(d.hole);val (w,h)=sizeOf(d.book,target.k==5)
+            flow.addView(d.hole,at.coerceAtMost(flow.childCount),ViewGroup.LayoutParams(w,h));if(cur===flow)frame.haptic(a,Haptic.SELECT)}}
     /** Near the top or bottom edge the list scrolls under the lifted cover. */
-    private val edgeScroll=object:Runnable{override fun run(){if(drag==null)return
+    private val edgeScroll=object:Runnable{override fun run(){val d=drag?:return;if(d.scripted){frame.postOnAnimation(this);return}
         val r=where(scroll);val y=frame.lastY;val edge=a.d(90).toFloat();val top=r.top+edge;val bottom=r.bottom-edge
         val v=when{y<top->-((top-y)/edge).coerceIn(0f,1f)*a.d(14);y>bottom->((y-bottom)/edge).coerceIn(0f,1f)*a.d(14);else->0f}
         if(v!=0f){scroll.scrollBy(0,v.toInt());aim(frame.lastX,frame.lastY)}
@@ -349,7 +360,8 @@ internal class TierListOverlay(private val a:MainActivity,private val model:Read
             f?.removeView(d.hole);frame.removeView(d.float);d.row.light(false,motion);drag=null
             if(f==null||i<0){bind(false);return}
             val small=target.k==5;val (w,h)=sizeOf(d.book,small);f.addView(cell(d.book,small),i,ViewGroup.LayoutParams(w,h))
-            commit(d.book,target,f)}
+            commit(d.book,target,f)
+            if(target.k!=d.from||i!=d.index)land(f,i,target.k)}
         if(flow==null){settle();return}
         if(!motion){settle();return}
         val small=target.k==5;val w=d.float.width.coerceAtLeast(1).toFloat();val hgt=d.float.height.coerceAtLeast(1).toFloat();val sw=r.width()/w
@@ -357,6 +369,41 @@ internal class TierListOverlay(private val a:MainActivity,private val model:Read
         d.float.animate().translationX(r.left-(w-r.width())/2).translationY(r.top-(hgt-r.height())/2).scaleX(sw).scaleY(sw).rotation(0f).alpha(if(small).6f else 1f)
             .setDuration(Motion.STANDARD).setInterpolator(MotionSpec.enter).withEndAction{settle()}.start()
     }
+    /** A glow in the row's colour round the book that has just come to rest in a new place, and a swell of the row's letter. */
+    private fun land(f:FlowRow,i:Int,k:Int){if(!motion)return;val v=f.getChildAt(i)?:return
+        v.post{if(!v.isAttachedToWindow||closing)return@post
+            val c=if(k<5)Tiers.tone(a,k).second else Palette.untiered
+            val r=where(v);val s=max(r.width(),r.height())*2.4f
+            val halo=View(a).apply{background=GradientDrawable().apply{gradientType=GradientDrawable.RADIAL_GRADIENT;gradientRadius=s/2;setGradientCenter(.5f,.5f)
+                colors=intArrayOf(Ui.alpha(c,0x70),Ui.alpha(c,0x30),Ui.alpha(c,0x00))};alpha=0f;scaleX=.7f;scaleY=.7f}
+            frame.addView(halo,FrameLayout.LayoutParams(s.toInt(),s.toInt()).apply{leftMargin=(r.centerX()-s/2).toInt();topMargin=(r.centerY()-s/2).toInt()})
+            halo.animate().alpha(1f).scaleX(1f).scaleY(1f).setDuration(Motion.STANDARD).setInterpolator(MotionSpec.enter).withEndAction{
+                halo.animate().alpha(0f).scaleX(1.25f).scaleY(1.25f).setDuration(Motion.LONG).setInterpolator(MotionSpec.exit).withEndAction{frame.removeView(halo)}.start()}.start()
+            rows.firstOrNull{it.k==k}?.pulse()}}
+    /** A book without a rating, tapped: the five tiers to put it in (it flies there), or its card. */
+    private fun placeMenu(cv:View,b:JSONObject){if(menu!=null||drag!=null||closing||share!=null)return
+        val layer=FrameLayout(a).apply{isClickable=true;setOnClickListener{closeMenu()}}
+        val card=FrameLayout(a).apply{background=GradientDrawable().apply{setColor(Ui.card(a.light));cornerRadius=a.d(Radius.R20).toFloat()};elevation=a.d(16).toFloat();isClickable=true}
+        val inner=a.column().apply{setPadding(a.d(8),a.d(8),a.d(8),a.d(4))}
+        val letters=a.line().apply{gravity=Gravity.CENTER}
+        for(k in 0..4){val l=FrameLayout(a).apply{isClickable=true;contentDescription="${Tiers.letters[k]}, ${Tiers.names[k]}";a.press(this);setOnClickListener{closeMenu();put(cv,b,k)}}
+            l.addView(TierLetter(a,k,26f,false),FrameLayout.LayoutParams(-1,-1));letters.addView(l,LinearLayout.LayoutParams(a.d(44),a.d(48)))}
+        inner.addView(letters)
+        inner.addView(View(a).apply{setBackgroundColor(Ui.line(a.light))},LinearLayout.LayoutParams(-1,1).apply{topMargin=a.d(2)})
+        inner.addView(a.text("Открыть книгу",Type.TEXT,a.fg).apply{gravity=Gravity.CENTER;minHeight=a.d(44);isClickable=true;a.press(this)
+            setOnClickListener{closeMenu();if(Tiers.isSeries(b))openSeries(b) else a.detail(b,cv)}},LinearLayout.LayoutParams(-1,-2))
+        card.addView(inner)
+        val r=where(cv);val w=a.d(44*5+16);val h=a.d(8+48+2+1+44+4)
+        val x=(r.centerX()-w/2f).toInt().coerceIn(a.d(16),maxOf(a.d(16),frame.width-a.d(16)-w))
+        val below=r.bottom+a.d(8);val y=if(below+h>frame.height-a.d(16))(r.top-a.d(8)-h).toInt() else below.toInt()
+        layer.addView(card,FrameLayout.LayoutParams(w,h).apply{leftMargin=x;topMargin=y})
+        frame.addView(layer,FrameLayout.LayoutParams(-1,-1));menu=layer
+        if(motion){card.pivotX=r.centerX()-x;card.pivotY=if(y>r.top)0f else h.toFloat();card.scaleX=.94f;card.scaleY=.94f;card.alpha=0f
+            card.animate().scaleX(1f).scaleY(1f).alpha(1f).setDuration(MotionSpec.ASK_IN).setInterpolator(MotionSpec.enter).start()}}
+    /** Puts [b] at the end of tier [k]'s row as if it were dragged there: it flies from where it lay. */
+    private fun put(cv:View,b:JSONObject,k:Int){startDrag(cv,b);val d=drag?:return;d.scripted=true
+        val row=rows.firstOrNull{it.k==k}?:run{drop();return};goTo(row,row.covers.childCount);drop()}
+
     /** Saves the new rating and the order inside the row the book landed in. */
     private fun commit(book:JSONObject,row:TierRow,flow:FlowRow){
         val before=tierOf(book);val now=if(row.k==5)-1 else row.k
