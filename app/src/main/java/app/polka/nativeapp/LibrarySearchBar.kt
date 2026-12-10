@@ -27,7 +27,7 @@ internal class LibrarySearchBar(private val a:MainActivity,private val compact:B
  private val persistent=a.tab in setOf("home","shelves","quotes")&&a.shelf==null&&a.auto==null
  init {
   orientation=HORIZONTAL;gravity=Gravity.CENTER_VERTICAL;clipChildren=false;clipToPadding=false
-  if(!compact)addView(a.icon("user","Профиль"){a.profile()},LayoutParams(a.d(Size.TOUCH),a.d(Size.TOUCH)))
+  if(!compact)addView(a.icon("user","Профиль"){a.profile()}.apply{background=a.controlSurface(this,28f)},LayoutParams(a.d(Size.TOUCH),a.d(Size.TOUCH)))
   addView(center,LayoutParams(0,a.d(Size.TOUCH),1f).apply{leftMargin=if(compact)0 else a.d(12);rightMargin=if(compact)0 else a.d(12)})
   field.addView(input,FrameLayout.LayoutParams(-1,-1));field.addView(clear,FrameLayout.LayoutParams(a.d(Size.TOUCH),a.d(Size.TOUCH),Gravity.END));center.addView(field,FrameLayout.LayoutParams(-1,-1,Gravity.END))
   val controls=a.line();addView(controls,LayoutParams(-2,a.d(Size.TOUCH)))
