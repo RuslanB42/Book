@@ -19,5 +19,5 @@ internal fun MainActivity.revealFromBoot(logo:View?){
         v.alpha=0f
         if(reduced){v.animate().alpha(1f).setDuration(Motion.STANDARD).setInterpolator(MotionSpec.enter).start();continue}
         v.translationY=d(14).toFloat()
-        v.animate().alpha(1f).translationY(0f).setStartDelay(40L*i).setDuration(Motion.LONG).setInterpolator(ease).start();i++}
+        v.animate().alpha(1f).translationY(0f).setStartDelay(Motion.STEP*i).setDuration(Motion.LONG).setInterpolator(ease).start();i++}
 }

@@ -169,7 +169,7 @@ internal class ReaderQuoteSelection(private val a:MainActivity,private val reade
     private fun showStrip(s:Int,e:Int,color:String){stripQuote=s to e;stripOpen=true;visibility=VISIBLE
         rebuildDots();dots.forEach{it.on=it.key==color};strip.translationY=menu.translationY;strip.visibility=VISIBLE
         if(!reduced){popIn(strip);(0 until dotRow.childCount).map{dotRow.getChildAt(it)}.forEachIndexed{i,d->d.scaleX=.4f;d.scaleY=.4f;d.alpha=0f
-            d.animate().scaleX(1f).scaleY(1f).alpha(1f).setStartDelay(60L+minOf(i,8)*35L).setDuration(Motion.STANDARD).setInterpolator(Motion.expand.interpolator).start()}}
+            d.animate().scaleX(1f).scaleY(1f).alpha(1f).setStartDelay(Motion.LEAD+minOf(i,8)*Motion.STEP).setDuration(Motion.STANDARD).setInterpolator(Motion.expand.interpolator).start()}}
         removeCallbacks(stripTimer);if(pend==null&&!customOpen)postDelayed(stripTimer,3500)}
     /** A new quote waits for «Готово»: until then it is only a preview in the chosen colour, nothing is saved. */
     private var pend:Triple<Int,Int,String>?=null;private var pendColor=0;private var pendAnim:android.animation.ValueAnimator?=null

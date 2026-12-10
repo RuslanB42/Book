@@ -61,7 +61,7 @@ internal fun MainActivity.playGrid(snap:GridSnapshot,restoreY:Int?){
                     v.animate().alpha(1f).scaleX(1f).scaleY(1f).setStartDelay(delay+120L).setDuration(Motion.EMPHASIS).setInterpolator(settle).start();return@forEach}
                 v.translationX=dx;v.translationY=dy;v.animate().translationX(0f).translationY(0f).setStartDelay(delay).setDuration(Motion.EMPHASIS).setInterpolator(settle).start()}
             else if(freshBookIds.remove(id)&&!reduced){val k=fresh++;v.alpha=0f;v.scaleX=.86f;v.scaleY=.86f;v.pivotY=v.height*.4f
-                v.animate().alpha(1f).scaleX(1f).scaleY(1f).setStartDelay(220L+k*70L).setDuration(Motion.LONG).setInterpolator(Motion.expand.interpolator).start()}
+                v.animate().alpha(1f).scaleX(1f).scaleY(1f).setStartDelay(220L+k*Motion.STEP*2).setDuration(Motion.LONG).setInterpolator(Motion.expand.interpolator).start()}
         }
         snap.ghosts.forEach{(r,b)->val g=ImageView(this@playGrid).apply{setImageBitmap(b);elevation=d(2).toFloat()}
             root.addView(g,FrameLayout.LayoutParams(r.width().toInt(),r.height().toInt()).apply{leftMargin=r.left.toInt();topMargin=r.top.toInt()})

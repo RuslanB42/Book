@@ -136,7 +136,7 @@ internal class Notice private constructor(internal val a:MainActivity,private va
         put(s,false)
         row.measure(View.MeasureSpec.makeMeasureSpec(card.width,View.MeasureSpec.EXACTLY),View.MeasureSpec.makeMeasureSpec(0,View.MeasureSpec.UNSPECIFIED))
         val h1=row.measuredHeight
-        listOf<View>(texts,button).forEachIndexed{i,v->v.animate().cancel();v.alpha=0f;v.translationY=a.d(5).toFloat();v.animate().alpha(1f).translationY(0f).setStartDelay(90L+i*40L).setDuration(Motion.STANDARD).setInterpolator(smooth).start()}
+        listOf<View>(texts,button).forEachIndexed{i,v->v.animate().cancel();v.alpha=0f;v.translationY=a.d(5).toFloat();v.animate().alpha(1f).translationY(0f).setStartDelay(Motion.LEAD+i*Motion.STEP).setDuration(Motion.STANDARD).setInterpolator(smooth).start()}
         ValueAnimator.ofFloat(0f,1f).apply{duration=Motion.FAST;interpolator=smooth
             addUpdateListener{val t=it.animatedValue as Float;ghosts.forEachIndexed{k,g->g.alpha=((1f-t)*255).roundToInt();val b=g.bounds;val top=tops[k]-(a.d(5)*t).roundToInt();g.setBounds(b.left,top,b.right,top+b.height())}}
             addListener(object:AnimatorListenerAdapter(){override fun onAnimationEnd(x:Animator){ghosts.forEach{card.overlay.remove(it);(it as android.graphics.drawable.BitmapDrawable).bitmap.recycle()}}});start()}

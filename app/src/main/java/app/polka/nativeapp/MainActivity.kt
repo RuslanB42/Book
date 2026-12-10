@@ -491,7 +491,7 @@ class MainActivity : Activity() {
             clipChildren=false;clipToPadding=false
             addView(CoverView(this@MainActivity,book,cover(book)).apply{readMark=read(book);if(readMark&&freshRead.contains(book.str("id")))markIntro={freshRead.remove(book.str("id"))}},LinearLayout.LayoutParams(-1,-2))
             space(this,16); addView(text(book.str("title"),Type.TEXT).apply { maxLines=2; ellipsize=android.text.TextUtils.TruncateAt.END }); space(this,4); addView(text(authors(book),Type.TEXT,muted).apply { maxLines=1; ellipsize=android.text.TextUtils.TruncateAt.END }); if(bar(book)) { val holder=col().apply{clipChildren=false;clipToPadding=false};space(holder,12);progressRow(holder,book,true);addView(holder)
-                val id=book.str("id");if(id in leaving)holder.post{holder.animate().alpha(0f).setDuration(Motion.STANDARD).setInterpolator(MotionSpec.enter).start()
+                val id=book.str("id");if(id in leaving)holder.post{holder.animate().alpha(0f).setDuration(Motion.STANDARD).setInterpolator(MotionSpec.exit).start()
                     // the row folds only by what it really loses: a neighbour that still has its bar keeps the row as tall as it was
                     val g=grid;val row=index/columns();val height=rowHeight
                     val by=if(g==null||height==null)0 else {val with=height(row,g.cellW);leaving.remove(id);val without=height(row,g.cellW);leaving.add(id);with-without}
@@ -632,7 +632,7 @@ class MainActivity : Activity() {
             if(veil==null){picture?.recycle();return}
             // The page as it was left: visible the moment the fade lifts; the live page replaces it when ready.
             val still=picture?.let{bmp->android.widget.ImageView(this).apply{setImageBitmap(bmp);scaleType=android.widget.ImageView.ScaleType.FIT_XY;isClickable=true;importantForAccessibility=View.IMPORTANT_FOR_ACCESSIBILITY_NO}}
-            still?.let{root.addView(it,1,FrameLayout.LayoutParams(-1,-1));veil.animate().alpha(0f).setDuration(MotionSpec.DARK_OUT).setInterpolator(MotionSpec.enter).withEndAction{root.removeView(veil)}.start()}
+            still?.let{root.addView(it,1,FrameLayout.LayoutParams(-1,-1));veil.animate().alpha(0f).setDuration(MotionSpec.DARK_OUT).setInterpolator(MotionSpec.move).withEndAction{root.removeView(veil)}.start()}
             // Lift the dark only when the first page is laid out and stable.
             var stable=0;var signature="";val observer=r.view.viewTreeObserver
             observer.addOnPreDrawListener(object:ViewTreeObserver.OnPreDrawListener{override fun onPreDraw():Boolean{
@@ -641,9 +641,9 @@ class MainActivity : Activity() {
                 if(!r.openingReady()||next!=signature){signature=next;stable=0;r.view.postInvalidateOnAnimation();return true}
                 if(++stable<2){r.view.postInvalidateOnAnimation();return true}
                 if(observer.isAlive)observer.removeOnPreDrawListener(this)
-                if(still!=null){root.removeView(still);picture?.recycle()}else veil.animate().alpha(0f).setDuration(MotionSpec.DARK_OUT).setInterpolator(MotionSpec.enter).withEndAction{root.removeView(veil)}.start();return true}})
+                if(still!=null){root.removeView(still);picture?.recycle()}else veil.animate().alpha(0f).setDuration(MotionSpec.DARK_OUT).setInterpolator(MotionSpec.move).withEndAction{root.removeView(veil)}.start();return true}})
         }
-        veil?.animate()?.alpha(1f)?.setDuration(MotionSpec.DARK_IN)?.setInterpolator(MotionSpec.exit)?.withEndAction{dark=true;build()}?.start()
+        veil?.animate()?.alpha(1f)?.setDuration(MotionSpec.DARK_IN)?.setInterpolator(MotionSpec.move)?.withEndAction{dark=true;build()}?.start()
         work({ loaded=loadContent(book);if(veil!=null)picture=PageImages.load(this,book.str("id"),pictureKey) }, failed={ loadingReader=false;veil?.let{v->v.animate().cancel();root.removeView(v)};flushDeferredRender() }) { build() }
     }
     fun closeReader() {

@@ -198,7 +198,7 @@ internal class BookFinish(private val a:MainActivity,private val book:JSONObject
         chip.animate().alpha(1f).scaleX(1f).scaleY(1f).setStartDelay(800).setDuration(Motion.STANDARD).setInterpolator(pop).start()
         peek?.let{pk->pk.translationX=-a.d(46).toFloat();pk.scaleX=.94f;pk.scaleY=.94f
             pk.animate().alpha(PEEK).translationX(0f).scaleX(1f).scaleY(1f).setStartDelay(800).setDuration(Motion.EMPHASIS).setInterpolator(MotionSpec.enter).start()}
-        rest.forEachIndexed{i,v->v.translationY=a.d(14).toFloat();v.animate().alpha(1f).translationY(0f).setStartDelay(950L+i*80).setDuration(Motion.EMPHASIS).setInterpolator(MotionSpec.enter).withLayer().start()}
+        rest.forEachIndexed{i,v->v.translationY=a.d(14).toFloat();v.animate().alpha(1f).translationY(0f).setStartDelay(950L+i*Motion.STEP*2).setDuration(Motion.EMPHASIS).setInterpolator(MotionSpec.enter).withLayer().start()}
         close.animate().alpha(1f).setStartDelay(1100).setDuration(Motion.STANDARD).setInterpolator(MotionSpec.enter).start()
     }
     /** The finish's one vibration: a firm, short «done». */

@@ -70,7 +70,7 @@ class CoverView(context: Context, private val book: JSONObject, private val imag
     private fun playMark(){val reduced=(context as? MainActivity)?.reducedMotion==true;if(reduced)return
         markGrow=0f;android.animation.ValueAnimator.ofFloat(0f,1f).apply{duration=Motion.LONG;interpolator=android.view.animation.LinearInterpolator()
             addUpdateListener{markGrow=it.animatedValue as Float;invalidate()};addListener(object:android.animation.AnimatorListenerAdapter(){override fun onAnimationEnd(x:android.animation.Animator){markGrow=1f;invalidate()}});start()}}
-    private val markPop=android.view.animation.OvershootInterpolator(2.2f)
+    private val markPop=Motion.expand.interpolator
     private val markMeasure=PathMeasure();private val markPart=Path()
     private val markPaint=Paint(Paint.ANTI_ALIAS_FLAG)
     private fun mark(c:Canvas,a:MainActivity?){if(!readMark||a==null||markAlpha<=0f)return

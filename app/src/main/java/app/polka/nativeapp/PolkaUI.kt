@@ -67,7 +67,7 @@ fun MainActivity.press(v:View) {
         when(e.actionMasked){MotionEvent.ACTION_DOWN->{v.animate().cancel();rest=v.alpha
                 val small=minOf(v.width,v.height).coerceAtLeast(1);val s=(1f-d(6)/small.toFloat()).coerceIn(.88f,.975f)
                 v.animate().scaleX(s).scaleY(s).alpha(if(rest>=.99f&&small<d(140))rest*.72f else rest).setDuration(Motion.FAST).setInterpolator(MotionSpec.enter).start()}
-            MotionEvent.ACTION_UP,MotionEvent.ACTION_CANCEL->{v.animate().cancel();v.animate().scaleX(1f).scaleY(1f).alpha(rest).setDuration(Motion.STANDARD).setInterpolator(android.view.animation.OvershootInterpolator(2f)).start()}};false }
+            MotionEvent.ACTION_UP,MotionEvent.ACTION_CANCEL->{v.animate().cancel();v.animate().scaleX(1f).scaleY(1f).alpha(rest).setDuration(Motion.STANDARD).setInterpolator(Motion.response.interpolator).start()}};false }
 }
 private fun MainActivity.wideSheet()=resources.configuration.let { it.screenWidthDp>=720 && it.screenHeightDp>=600 }
 

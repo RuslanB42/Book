@@ -136,6 +136,12 @@ internal object Motion {
     const val LONG=600L
     /** One turn of something that runs on by itself: a spinner, a shimmer, the sounds' flicker. */
     const val CYCLE=1000L
+    /** The one step between things that come one after another (rows of a menu, chips, dots, the rows of a page). */
+    const val STEP=40L
+    /** How long a follower waits for what it follows (a label after its card, a cover after its veil). */
+    const val LEAD=60L
+    /** One turn of a page that is not dragged by a finger. */
+    const val TURN=520L
     /** «Раскрытие»: surfaces that open and move — menus out of a button, the reader's panel, sheets, notices,
      *  anything that once had its own overshoot. */
     val expand by lazy{Spring.of(.22,420.0)}

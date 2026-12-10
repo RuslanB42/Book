@@ -468,7 +468,7 @@ internal class PageReader(private val a:MainActivity,override val book:JSONObjec
             val toward=((-vx*turnSide/width.coerceAtLeast(1))*(if(commit)1f else -1f)).coerceAtLeast(0f)
             val flight=if(toward>0f)(1.6f*remaining/toward*1000f).toLong().coerceIn(200L,520L) else (remaining*560f).toLong().coerceIn(220L,480L)
             val slope=(toward*flight/1000f/remaining).coerceIn(0f,2.6f)
-            turnClock=ValueAnimator.ofFloat(start,end).apply{duration=if(gesture)flight else 520L;interpolator=if(gesture)android.animation.TimeInterpolator{u->slope*u+(3f-2f*slope)*u*u+(slope-2f)*u*u*u} else MotionSpec.move
+            turnClock=ValueAnimator.ofFloat(start,end).apply{duration=if(gesture)flight else Motion.TURN;interpolator=if(gesture)android.animation.TimeInterpolator{u->slope*u+(3f-2f*slope)*u*u+(slope-2f)*u*u*u} else MotionSpec.move
                 addUpdateListener{v.pose(it.animatedValue as Float,v.touchY)}
                 addListener(object:android.animation.AnimatorListenerAdapter(){override fun onAnimationEnd(x:android.animation.Animator){done()}});start()}}
         override fun onDetachedFromWindow(){turnClock?.removeAllListeners();turnClock?.cancel();turnClock=null;super.onDetachedFromWindow()}

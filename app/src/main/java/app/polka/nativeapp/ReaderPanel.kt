@@ -187,14 +187,14 @@ internal class ReaderPanel(private val a:MainActivity,private val surface:Linear
         come.forEach{pose(it,0f,a.d(8).toFloat(),a.d(8).toFloat())}
         lp.height=startH;stage.layoutParams=lp
         val spring=Motion.expand
-        val total=max(spring.duration,150L+45L*come.size+300L)
+        val total=max(spring.duration,Motion.FAST+Motion.STEP*come.size+Motion.STANDARD)
         var hidden=false
         clock=ValueAnimator.ofFloat(0f,total.toFloat()).apply{duration=total;interpolator=LinearInterpolator()
             addUpdateListener{val ms=it.animatedValue as Float
                 if(!hidden){val k=MotionSpec.exit.getInterpolation((ms/160f).coerceIn(0f,1f));out.forEach{v->pose(v,1f-k,-a.d(6)*k,a.d(6)*k)}
                     if(ms>=160f){hidden=true;from.visibility=View.GONE}}
                 lp.height=(startH+(target-startH)*spring.interpolator.getInterpolation((ms/spring.duration).coerceIn(0f,1f))).toInt().coerceAtLeast(0);stage.layoutParams=lp
-                come.forEachIndexed{i,v->val u=MotionSpec.enter.getInterpolation(((ms-150f-45f*i)/300f).coerceIn(0f,1f));pose(v,u,a.d(8)*(1f-u),a.d(8)*(1f-u))}}
+                come.forEachIndexed{i,v->val u=MotionSpec.enter.getInterpolation(((ms-Motion.FAST-Motion.STEP*i)/Motion.STANDARD.toFloat()).coerceIn(0f,1f));pose(v,u,a.d(8)*(1f-u),a.d(8)*(1f-u))}}
             addListener(object:AnimatorListenerAdapter(){var cancelled=false
                 override fun onAnimationCancel(x:android.animation.Animator){cancelled=true}
                 override fun onAnimationEnd(x:android.animation.Animator){if(!cancelled){settle=null;end()}}})

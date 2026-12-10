@@ -153,7 +153,7 @@ internal class ReaderNavigation(private val a:MainActivity,private val r:NativeR
   notebookResults.animate().cancel()
   if(!animate||reduced()){notebookResults.alpha=1f;notebookResults.translationY=0f;return}
   notebookResults.alpha=0f;notebookResults.translationY=a.d(8).toFloat()
-  notebookResults.animate().alpha(1f).translationY(0f).setDuration(Motion.STANDARD).setStartDelay(40).setInterpolator(MotionSpec.enter).start()
+  notebookResults.animate().alpha(1f).translationY(0f).setDuration(Motion.STANDARD).setStartDelay(Motion.LEAD).setInterpolator(MotionSpec.enter).start()
  }
  private fun search(){
   val input=a.edit("","Поиск").apply{contentDescription="Поиск по книге";imeOptions=android.view.inputmethod.EditorInfo.IME_ACTION_SEARCH};val results=a.column()

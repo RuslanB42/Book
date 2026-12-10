@@ -182,7 +182,7 @@ internal fun MainActivity.quoteCardNative(b:JSONObject,q:JSONObject,onOpen:(()->
     foot.addView(round("trash","Удалить цитату"){
         if(onDelete!=null){onDelete();return@round}
         val remove={saveBook(b.copyJson().put("quotes",JSONArray(b.optJSONArray("quotes")!!.objects().filterNot{it.str("id")==q.str("id")})))}
-        if(reducedMotion)remove() else NativeMotion(card,MotionPose(),MotionPose(0f,scale=.96f),200,curve=MotionSpec.exit,complete=remove).start()
+        if(reducedMotion)remove() else NativeMotion(card,MotionPose(),MotionPose(0f,scale=.96f),Motion.STANDARD,curve=MotionSpec.exit,complete=remove).start()
     },LinearLayout.LayoutParams(d(38),d(38)).apply{leftMargin=d(8)})
     card.addView(foot);return card
 }

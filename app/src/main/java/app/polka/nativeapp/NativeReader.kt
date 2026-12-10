@@ -645,7 +645,7 @@ class NativeReader(private val a:MainActivity, override val book:JSONObject, pri
         val towardEnd=((-releaseVelocity*touchDirection/scroll.width.coerceAtLeast(1))*(if(commit)1f else -1f)).coerceAtLeast(0f)
         val flight=if(towardEnd>0f)(1.6f*remaining/towardEnd*1000f).toLong().coerceIn(200L,520L) else (remaining*560f).toLong().coerceIn(220L,480L)
         val slope=(towardEnd*flight/1000f/remaining).coerceIn(0f,2.6f)
-        turnClock=android.animation.ValueAnimator.ofFloat(start,end).apply{duration=if(gestureTurn)flight else 520L;interpolator=if(gestureTurn)android.animation.TimeInterpolator{u->slope*u+(3f-2f*slope)*u*u+(slope-2f)*u*u*u} else MotionSpec.move
+        turnClock=android.animation.ValueAnimator.ofFloat(start,end).apply{duration=if(gestureTurn)flight else Motion.TURN;interpolator=if(gestureTurn)android.animation.TimeInterpolator{u->slope*u+(3f-2f*slope)*u*u+(slope-2f)*u*u*u} else MotionSpec.move
             addUpdateListener{overlay.pose(it.animatedValue as Float,dragY+scroll.top)}
             addListener(object:android.animation.AnimatorListenerAdapter(){override fun onAnimationEnd(anim:android.animation.Animator){whenPageReady{completeCurl(commit)}}});start()}
     }
@@ -819,7 +819,7 @@ class NativeReader(private val a:MainActivity, override val book:JSONObject, pri
         val c=android.graphics.Canvas(bmp);c.drawColor(readerBackground);c.translate(-scroll.scrollX.toFloat(),-scroll.scrollY.toFloat());scroll.draw(c)
         val ghost=android.widget.ImageView(a).apply{setImageBitmap(bmp);isClickable=false;importantForAccessibility=View.IMPORTANT_FOR_ACCESSIBILITY_NO}
         view.addView(ghost,view.indexOfChild(scroll)+1,FrameLayout.LayoutParams(scroll.width,scroll.height).apply{leftMargin=scroll.left-view.paddingLeft;topMargin=scroll.top-view.paddingTop})
-        ghost.animate().alpha(0f).setStartDelay(40).setDuration(Motion.STANDARD).setInterpolator(MotionSpec.enter).withEndAction{view.removeView(ghost);bmp.recycle()}.start()
+        ghost.animate().alpha(0f).setStartDelay(Motion.LEAD).setDuration(Motion.STANDARD).setInterpolator(MotionSpec.move).withEndAction{view.removeView(ghost);bmp.recycle()}.start()
     }
     private val editorInset=View.OnLayoutChangeListener{_,_,_,_,_,_,_,_,_->if(!editorOpen)return@OnLayoutChangeListener;val lp=scroll.layoutParams as FrameLayout.LayoutParams;val inset=(bottom.height-view.paddingBottom+a.d(12)).coerceAtLeast(0);if(lp.bottomMargin!=inset){lp.bottomMargin=inset;scroll.layoutParams=lp}}
     private var topAway:LiquidSpring?=null

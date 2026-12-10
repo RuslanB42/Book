@@ -32,7 +32,7 @@ internal class AddMenu(private val a:MainActivity){
         clock=ValueAnimator.ofFloat(0f,total.toFloat()).apply{duration=total;interpolator=LinearInterpolator()
             addUpdateListener{val ms=it.animatedValue as Float
                 val t=spring.interpolator.getInterpolation((ms/spring.duration).coerceIn(0f,1f))
-                val rows=FloatArray(v.rows.size){i->MotionSpec.enter.getInterpolation(((ms-150f-45f*i)/Motion.STANDARD.toFloat()).coerceIn(0f,1f))}
+                val rows=FloatArray(v.rows.size){i->MotionSpec.enter.getInterpolation(((ms-Motion.FAST-Motion.STEP*i)/Motion.STANDARD.toFloat()).coerceIn(0f,1f))}
                 v.pose(t,MotionSpec.enter.getInterpolation((ms/Motion.STANDARD.toFloat()).coerceIn(0f,1f)),rows,MotionSpec.exit.getInterpolation((ms/Motion.FAST.toFloat()).coerceIn(0f,1f)),
                     MotionSpec.enter.getInterpolation((ms/Motion.STANDARD.toFloat()).coerceIn(0f,1f)))}
             start()}

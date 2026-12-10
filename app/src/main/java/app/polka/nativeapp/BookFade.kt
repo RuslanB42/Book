@@ -9,7 +9,7 @@ internal fun MainActivity.fadeVeil():View=View(this).apply{setBackgroundColor(bg
 
 internal fun MainActivity.closeWithFade(r:NativeReader){
     val veil=fadeVeil();bookClosing=true;root.addView(veil,FrameLayout.LayoutParams(-1,-1))
-    veil.animate().alpha(1f).setDuration(MotionSpec.DARK_IN).setInterpolator(MotionSpec.exit).withEndAction{
+    veil.animate().alpha(1f).setDuration(MotionSpec.DARK_IN).setInterpolator(MotionSpec.move).withEndAction{
         (r.view.parent as? ViewGroup)?.removeView(r.view);bookClosing=false
         render(true,false)
         // Back to where the book was opened from: the book card reappears in place, already settled.
@@ -20,7 +20,7 @@ internal fun MainActivity.closeWithFade(r:NativeReader){
         val observer=veil.viewTreeObserver
         observer.addOnPreDrawListener(object:ViewTreeObserver.OnPreDrawListener{override fun onPreDraw():Boolean{
             if(observer.isAlive)observer.removeOnPreDrawListener(this)
-            veil.postOnAnimation{veil.animate().alpha(0f).setDuration(MotionSpec.DARK_OUT).setInterpolator(MotionSpec.enter).withEndAction{(veil.parent as? ViewGroup)?.removeView(veil)}.start()}
+            veil.postOnAnimation{veil.animate().alpha(0f).setDuration(MotionSpec.DARK_OUT).setInterpolator(MotionSpec.move).withEndAction{(veil.parent as? ViewGroup)?.removeView(veil)}.start()}
             return true}})
     }.start()
 }

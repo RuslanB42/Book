@@ -197,7 +197,7 @@ internal class ReviewBlock(private val a:MainActivity,private val book:JSONObjec
         old.forEach{it.animate().cancel();it.animate().alpha(0f).setStartDelay(0).setDuration(Motion.FAST).setInterpolator(MotionSpec.exit).start()}
         chips.postDelayed({if(!isAttachedToWindow)return@postDelayed
             morph(!reduced){fillChips(shownRating,false)}
-            for(i in 0 until chips.childCount){val c=chips.getChildAt(i);c.alpha=0f;c.animate().alpha(1f).setStartDelay(40L+i*30).setDuration(Motion.STANDARD).setInterpolator(MotionSpec.enter).start()}},130)}
+            for(i in 0 until chips.childCount){val c=chips.getChildAt(i);c.alpha=0f;c.animate().alpha(1f).setStartDelay(Motion.LEAD+i*Motion.STEP).setDuration(Motion.STANDARD).setInterpolator(MotionSpec.enter).start()}},130)}
     private fun enter(v:View,delay:Long){if(reduced)return;v.alpha=0f;v.translationY=a.d(8).toFloat()
         v.animate().alpha(1f).translationY(0f).setStartDelay(delay).setDuration(Motion.EMPHASIS).setInterpolator(MotionSpec.enter).start()}
 

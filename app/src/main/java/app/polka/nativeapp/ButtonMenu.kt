@@ -52,7 +52,7 @@ internal class ButtonMenu(private val a:MainActivity,private val anchor:View,pri
         clock?.cancel()
         fun done(){(v.parent as? ViewGroup)?.removeView(v);anchor.visibility=View.VISIBLE}
         if(reduced){done();then?.invoke();return}
-        then?.let{go->a.root.postDelayed({go()},120)}
+        then?.let{go->a.root.postDelayed({go()},Motion.FAST)}
         val g0=v.grow;val d0=v.dim
         clock=ValueAnimator.ofFloat(0f,LANDS.toFloat()).apply{duration=LANDS;interpolator=LinearInterpolator()
             addUpdateListener{val ms=it.animatedValue as Float
