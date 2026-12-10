@@ -21,7 +21,7 @@ internal fun MainActivity.windowHead(title:String,close:Boolean,ink:Int,lead:(()
 internal fun MainActivity.leadButton(close:Boolean,ink:Int,down:Boolean=false,lead:()->Unit):View{
     if(!close&&!down)return backButton("Назад",ink,lead)
     return FrameLayout(this).apply{isClickable=true;isFocusable=true;contentDescription="Закрыть";setOnClickListener{lead()}
-        addView(IconView(this@leadButton,if(close)"x" else "chevdown",ink),FrameLayout.LayoutParams(d(20),d(20),Gravity.CENTER));press(this)}}
+        addView(IconView(this@leadButton,if(close)"x" else "dismiss",ink),FrameLayout.LayoutParams(d(if(close)20 else 24),d(if(close)20 else 24),Gravity.CENTER));press(this)}}
 
 /** The one chevron button of the app («‹» back, «›» forward when [back] is false): a 12 × 18 dp mark in the middle of
  *  the 48 dp a finger needs, with no plate behind it. The size of the button itself is its parent's to give (48 dp). */

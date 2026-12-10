@@ -229,7 +229,7 @@ internal class PageReader(private val a:MainActivity,override val book:JSONObjec
     private fun icon(kind:String,label:String,fn:()->Unit)=IconView(a,kind,ink()).apply{icons.add(this);contentDescription=label;isClickable=true;setOnClickListener{fn()};a.press(this)}
     private fun buildChrome(){
         top=a.line().apply{gravity=Gravity.CENTER_VERTICAL;setPadding(a.d(8),a.d(4),a.d(8),a.d(4))}
-        top.addView(icon("chevdown","Закрыть книгу"){close()},LinearLayout.LayoutParams(a.d(48),a.d(48)))
+        top.addView(icon("dismiss","Закрыть книгу"){close()},LinearLayout.LayoutParams(a.d(48),a.d(48)))
         val texts=a.column()
         titleView=a.text(book.str("title"),Type.TEXT,ink(),true).apply{maxLines=1;ellipsize=android.text.TextUtils.TruncateAt.END};texts.addView(titleView)
         authorView=a.text(MainActivity.authors(book),Type.SECONDARY,mutedInk()).apply{maxLines=1;ellipsize=android.text.TextUtils.TruncateAt.END;visibility=if(text.isBlank())View.GONE else View.VISIBLE};texts.addView(authorView)

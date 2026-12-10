@@ -26,6 +26,8 @@ internal object IosIcons {
     "back" to listOf(Op(false,false,1.75f,true,"M15 18 l-6 -6 6 -6",null)),
     "next" to listOf(Op(false,false,1.75f,true,"M9 18 l6 -6 -6 -6",null)),
     "chevdown" to listOf(Op(false,false,1.75f,true,"M6 9 l6 6 6 -6",null)),
+    // the «close downwards» mark of the heads: «‹» turned down, the same arms and the same line (2.2) as the back button, at 24 dp
+    "dismiss" to listOf(Op(false,false,2.2f,true,"M5.8 9.1 L12 14.9 L18.2 9.1",null)),
     "arrowup" to listOf(Op(false,false,1.75f,true,"M12 19 V5 M5 12 l7 -7 7 7",null)),
     "arrowdown" to listOf(Op(false,false,1.75f,true,"M12 5 v14 M19 12 l-7 7 -7 -7",null)),
     "sort" to listOf(Op(false,false,1.75f,true,"M3 16 l4 4 4 -4 M7 20 V4 M21 8 l-4 -4 -4 4 M17 4 v16",null)),

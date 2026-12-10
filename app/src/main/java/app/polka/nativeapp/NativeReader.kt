@@ -150,7 +150,7 @@ class NativeReader(private val a:MainActivity, override val book:JSONObject, pri
         // fading the bars must not render them into a layer clipped to their bounds: their soft shade lies outside
         // them, so it popped in only once the fade had ended
         topBar.forceHasOverlappingRendering(false);bottom.forceHasOverlappingRendering(false)
-        action("Закрыть книгу","chevdown") { a.closeReader() }
+        action("Закрыть книгу","dismiss") { a.closeReader() }
         val metadata=a.column();metadata.addView(a.text(book.str("title"),Type.TEXT,bold=true).also{titleText=it}.apply{maxLines=1;ellipsize=android.text.TextUtils.TruncateAt.END});metadata.addView(a.text(MainActivity.authors(book),Type.SECONDARY,a.muted).apply{maxLines=1;ellipsize=android.text.TextUtils.TruncateAt.END});bar.addView(metadata,LinearLayout.LayoutParams(0,-2,1f))
          bar.addView(soundChip,LinearLayout.LayoutParams(-2,a.d(Size.TOUCH)).apply{marginEnd=a.d(2);marginStart=a.d(6)})
          action("Меню книги","more") { readerMenu(it) }; view.addView(bar,FrameLayout.LayoutParams(-1,a.d(52),Gravity.TOP))
