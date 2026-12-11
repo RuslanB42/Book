@@ -17,20 +17,10 @@ fun MainActivity.quotes() {
     groups.forEach{g->page.addView(QuoteDeck(this,g.book,g.quotes).apply{tag="quote-item"},LinearLayout.LayoutParams(-1,-2));space(page,30)}
 }
 private fun quoteWord(n:Int)=if(n%100 in 11..14)"цитат" else when(n%10){1->"цитата";2,3,4->"цитаты";else->"цитат"}
-internal class GlassCardDrawable(private val a:MainActivity,private val radius:Float,private val tint:Int):android.graphics.drawable.Drawable(){
-    private val boundsF=RectF()
-    private var opacity=255
-    override fun draw(c:Canvas){boundsF.set(bounds);FloatShade.draw(c,a,boundsF,radius,a.light,if(a.light)28 else 42,true,Lift.REST);GlassFace.draw(c,boundsF,radius,a.light,opacity,baseColor=tint)}
-    override fun getOutline(o:android.graphics.Outline){o.setRoundRect(bounds,radius)}
-    override fun setAlpha(alpha:Int){opacity=alpha.coerceIn(0,255);invalidateSelf()}
-    override fun setColorFilter(filter:android.graphics.ColorFilter?){}
-    @Deprecated("Deprecated in Java") override fun getOpacity()=android.graphics.PixelFormat.TRANSLUCENT
-}
-
 internal fun MainActivity.floatCard(v:View,radiusDp:Int=24,color:Int=Ui.card(light),lift:Int=if(light)8 else 10){
     // the card floats on the drawn shade (see [FloatShade]); a lower card in a pile casts a weaker one. The elevation only
     // keeps the order of a pile; Android's own shadow is off, it would add a second, harder one.
-    val r=d(radiusDp).toFloat();v.background=if(glassEnabled) GlassCardDrawable(this,r,color) else Floating(this,android.graphics.drawable.GradientDrawable().apply{setColor(color);cornerRadius=r},r,lift/(if(light)8f else 10f));v.elevation=d(lift).toFloat()
+    val r=d(radiusDp).toFloat();v.background=Floating(this,android.graphics.drawable.GradientDrawable().apply{setColor(color);cornerRadius=r},r,lift/(if(light)8f else 10f));v.elevation=d(lift).toFloat()
     v.outlineProvider=object:ViewOutlineProvider(){override fun getOutline(view:View,o:Outline){o.setRoundRect(0,0,view.width,view.height,r)}}
     noNativeShadow(v)
     letShadeOut(v)

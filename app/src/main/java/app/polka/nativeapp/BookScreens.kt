@@ -127,24 +127,7 @@ internal class ThemePreview(private val a:MainActivity,private val kind:String,p
             c.drawRoundRect(x,y,x+w*.62f,y+h,h/2,h/2,p);y+=a.d(12)
             for(k in 0 until 4){c.drawRoundRect(x,y,x+w*(if(k==3).55f else 1f),y+a.d(3),a.d(2).toFloat(),a.d(2).toFloat(),p);y+=a.d(8)}
             c.restoreToCount(save)}
-        when(kind){
-            "light"->page(lightBg,lightInk,null)
-            "system"->{
-                page(lightBg,lightInk,android.graphics.RectF(0f,0f,width/2f,height.toFloat()))
-                page(dark,darkInk,android.graphics.RectF(width/2f,0f,width.toFloat(),height.toFloat()))
-            }
-            "glass"->{
-                val glassLight=a.resources.configuration.uiMode and android.content.res.Configuration.UI_MODE_NIGHT_MASK != android.content.res.Configuration.UI_MODE_NIGHT_YES
-                val glassBg=if(glassLight)0xd9ffffff.toInt() else 0xc9222934.toInt()
-                page(if(glassLight)0xffe9edf3.toInt() else 0xff11151d.toInt(),if(glassLight)0x663b536b else 0x8899aec8.toInt(),null)
-                p.style=android.graphics.Paint.Style.FILL
-                p.shader=android.graphics.LinearGradient(rect.left,rect.top,rect.right,rect.bottom,if(glassLight)0xeaffffff.toInt() else 0xc936465b.toInt(),glassBg,android.graphics.Shader.TileMode.CLAMP)
-                c.drawRoundRect(rect,r,r,p);p.shader=null
-                p.style=android.graphics.Paint.Style.STROKE;p.strokeWidth=a.d(1).toFloat();p.color=if(glassLight)0xccffffff.toInt() else 0x66ffffff
-                c.drawRoundRect(rect,r,r,p)
-            }
-            else->page(dark,darkInk,null)
-        }
+        when(kind){"light"->page(lightBg,lightInk,null);"system"->{page(lightBg,lightInk,android.graphics.RectF(0f,0f,width/2f,height.toFloat()));page(dark,darkInk,android.graphics.RectF(width/2f,0f,width.toFloat(),height.toFloat()))};else->page(dark,darkInk,null)}
         p.style=android.graphics.Paint.Style.STROKE
         if(selected){p.strokeWidth=a.d(2).toFloat();p.color=a.accent;c.drawRoundRect(rect.left-a.d(2)+1,rect.top-a.d(2)+1,rect.right+a.d(2)-1,rect.bottom+a.d(2)-1,r+a.d(2),r+a.d(2),p)}
         else{p.strokeWidth=1f;p.color=Ui.outline(a.light);c.drawRoundRect(rect,r,r,p)}
@@ -161,7 +144,7 @@ fun MainActivity.saveGridOrder(ordered:List<JSONObject>) {
     }
 }
 fun MainActivity.openBookAt(book:JSONObject,ch:Int,offset:Int) { val p=book.optJSONObject("progress")?.copyJson() ?: JSONObject(); if(p.has("ch"))p.put("returnTo",p.copyJson()); p.put("ch",ch).put("nativeOffset",offset).remove("nativeFraction"); openBook(book.copyJson().put("progress",p)) }
-fun MainActivity.exportBook(book:JSONObject,format:String) { pendingExport=book to format; startActivityForResult(Intent(Intent.ACTION_CREATE_DOCUMENT).apply { val pdf=book.optJSONObject("doc")?.str("type")=="pdf"; val ext=if(format=="doc") (if(pdf) "pdf" else "cbz") else format; type=when(format) { "epub"->"application/epub+zip"; "doc"->if(pdf) "application/pdf" else "application/vnd.comicbook+zip"; else->"application/x-fictionbook+xml" }; addCategory(Intent.CATEGORY_OPENABLE); putExtra(Intent.EXTRA_TITLE,book.str("title").replace(Regex("[/\\\\:*?\"<>|]"),"_")+".$ext") },16) }
+fun MainActivity.exportBook(book:JSONObject,format:String) { pendingExport=book to format; startActivityForResult(Intent(Intent.ACTION_CREATE_DOCUMENT).apply { val kind=book.optJSONObject("doc")?.str("type"); val ext=if(format=="doc") (when(kind) { "pdf"->"pdf"; "djvu"->"djvu"; else->"cbz" }) else format; type=when(format) { "epub"->"application/epub+zip"; "doc"->when(kind) { "pdf"->"application/pdf"; "djvu"->"image/vnd.djvu"; else->"application/vnd.comicbook+zip" }; else->"application/x-fictionbook+xml" }; addCategory(Intent.CATEGORY_OPENABLE); putExtra(Intent.EXTRA_TITLE,book.str("title").replace(Regex("[/\\\\:*?\"<>|]"),"_")+".$ext") },16) }
 fun MainActivity.recoveryScreen(error:Throwable) {
     root.removeAllViews(); val box=column().apply { setPadding(d(24),d(40),d(24),d(40)); setBackgroundColor(bg) }; root.addView(box,FrameLayout.LayoutParams(-1,-1)); box.addView(text("Библиотека не загружена",Type.H1,bold=true,serif=true)); space(box,16); box.addView(text("Запись остановлена. Прежние данные и локальные копии не заменяются пустой библиотекой.",Type.BODY,muted)); space(box,12); box.addView(text(error.message ?: error.javaClass.simpleName,Type.TEXT,muted)); space(box,24); box.addView(button("Повторить",true) { recreate() }); space(box,10); box.addView(button("Локальные точки восстановления") { localRecovery() }); space(box,10); box.addView(button("Восстановить из .polka") { pickBackup() }); space(box,10); box.addView(button("Попробовать создать внешнюю копию") { exportBackup() })
 }

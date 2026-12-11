@@ -8,14 +8,14 @@ import java.time.LocalDate
 import kotlin.math.*
 
 /**
- * «Настройки» as its own page (approved «Настройки А»): quiet group captions, the appearance as four page tiles, and
+ * «Настройки» as its own page (approved «Настройки А»): quiet group captions, the appearance as three page tiles, and
  * every other group one card of 56 dp rows (names 16 sp, values grey with a chevron, switches 52 x 32 dp), split by thin
  * lines. Only grey and white.
  */
 fun MainActivity.settings(){settingsPage?.let{return};openSettingsPage(true)}
 
 internal fun MainActivity.openSettingsPage(animate:Boolean){
-    val scroll=ScrollView(this).apply{isFillViewport=true;clipToPadding=false;isVerticalScrollBarEnabled=false;setBackgroundColor(if(glassEnabled)android.graphics.Color.TRANSPARENT else bg);elevation=d(24).toFloat();isClickable=true}
+    val scroll=ScrollView(this).apply{isFillViewport=true;clipToPadding=false;isVerticalScrollBarEnabled=false;setBackgroundColor(bg);elevation=d(24).toFloat();isClickable=true}
     val content=column();scroll.addView(content)
     val extra=max(0,(resources.configuration.screenWidthDp-640)/2)
     followInsets(content){i->content.setPadding(d(16+extra)+i.left,i.top+d(8),d(16+extra)+i.right,d(32)+i.bottom)}
@@ -49,7 +49,7 @@ internal fun MainActivity.openSettingsPage(animate:Boolean){
     content.addView(head,LinearLayout.LayoutParams(-1,-2))
     // appearance
     caption("Оформление",18)
-    val themes=listOf("dark" to "Тёмное","light" to "Светлое","system" to "Как в системе","glass" to "Жидкое стекло")
+    val themes=listOf("dark" to "Тёмное","light" to "Светлое","system" to "Как в системе")
     val current=prefs.str("ui",prefs.str("theme","dark")).let{if(it in themes.map{t->t.first})it else "dark"}
     val tiles=line()
     themes.forEachIndexed{i,(key,name)->

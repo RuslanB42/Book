@@ -160,15 +160,12 @@ class MainActivity : Activity() {
     internal var pageReading:PageReader?=null
     internal var bookClosing=false
     /** The app's own theme, whatever is open. */
-    val appGlass get() = prefs.str("ui",prefs.str("theme","dark")) == "glass"
-    val appLight get() = when(prefs.str("ui",prefs.str("theme","dark"))) { "light" -> true; "system", "glass" -> resources.configuration.uiMode and android.content.res.Configuration.UI_MODE_NIGHT_MASK != android.content.res.Configuration.UI_MODE_NIGHT_YES; else -> false }
-    /** Glass is an app-wide surface treatment, but never changes the actual page of a book. */
-    internal val glassEnabled get() = appGlass && readerTint == null
+    val appLight get() = when(prefs.str("ui",prefs.str("theme","dark"))) { "light" -> true; "system" -> resources.configuration.uiMode and android.content.res.Configuration.UI_MODE_NIGHT_MASK != android.content.res.Configuration.UI_MODE_NIGHT_YES; else -> false }
     /** While a book or a comic is open, the colours are its page's: its panel, pages, sheets and questions match it. */
     internal var readerTint:ReaderTint?=null
     val light get() = readerTint?.light ?: appLight
-    val bg get() = readerTint?.page ?: if(appGlass) (if(light) 0xffe9edf3.toInt() else 0xff11151d.toInt()) else Ui.bg(light)
-    val surface get() = readerTint?.card ?: if(glassEnabled) (if(light) 0xd9ffffff.toInt() else 0xc9222934.toInt()) else Ui.card(light)
+    val bg get() = readerTint?.page ?: Ui.bg(light)
+    val surface get() = readerTint?.card ?: Ui.card(light)
     val fg get() = readerTint?.ink ?: Ui.ink(light)
     val muted get() = readerTint?.ink2 ?: Ui.ink2(light)
     /** No coloured accent: highlights use the interface's own ink (near-black / near-white). */
@@ -177,11 +174,6 @@ class MainActivity : Activity() {
     val sheetColor get() = readerTint?.panel ?: Ui.sheet(light)
     fun d(value: Int): Int = (value * resources.displayMetrics.density + .5f).toInt()
     fun shape(color: Int, radius: Int = 16): GradientDrawable = GradientDrawable().apply { setColor(color); cornerRadius=d(radius).toFloat() }
-    internal fun applyRootBackground(){
-        root.background=if(appGlass) GradientDrawable(GradientDrawable.Orientation.TL_BR,
-            if(light) intArrayOf(0xffedf2f8.toInt(),0xffdce6f1.toInt(),0xffe9edf3.toInt()) else intArrayOf(0xff10151d.toInt(),0xff202b3a.toInt(),0xff11151d.toInt()))
-        else android.graphics.drawable.ColorDrawable(bg)
-    }
     @android.annotation.SuppressLint("WrongConstant")
     fun text(value: String, size: Float=Type.BODY, color: Int=fg, bold: Boolean=false, serif: Boolean=false): TextView = TextView(this).apply { text=value; textSize=size; setTextColor(color); typeface=if(serif) PolkaFonts.serif(this@MainActivity,bold) else PolkaFonts.sans(if(bold)600 else 400); includeFontPadding=false; cssLeading(1.2f); if(serif) breakStrategy=android.text.Layout.BREAK_STRATEGY_BALANCED }
     fun button(value: String, primary: Boolean=false, onClick: () -> Unit): TextView = text(value,Type.BODY, if(primary) bg else fg,true).apply { gravity=Gravity.CENTER; minHeight=d(48); setPadding(d(16),d(12),d(16),d(12)); background=if(primary)shape(fg,Radius.R28)else this@MainActivity.controlSurface(this,28f); setOnClickListener { onClick() }; press(this) }
@@ -256,7 +248,7 @@ class MainActivity : Activity() {
         coverTarget=savedInstanceState?.getString("coverTarget")
         window.statusBarColor=Color.TRANSPARENT; window.navigationBarColor=Color.TRANSPARENT
         library=Library(LibraryDb.open(applicationContext))
-        root=FrameLayout(this).apply{clipChildren=false}; applyRootBackground()
+        root=FrameLayout(this).apply{clipChildren=false}; root.setBackgroundColor(bg)
         ReaderWindow.configure(window,false,bg)
         SafeArea.bind(root) { insets -> ReaderWindow.apply(this,insets.toWindowInsets()!!) }
         // follow the keyboard's slide instead of jumping to its final height
@@ -399,7 +391,7 @@ class MainActivity : Activity() {
         val oldY=if(preservePosition && ::scroll.isInitialized) scroll.scrollY else 0
         val gridSnap=pendingGrid?.also { pendingGrid=null; gridMotion=false } ?: if((gridMotion||android.os.SystemClock.uptimeMillis()<gridMovingUntil) && ::scroll.isInitialized && root.width>0) { gridMotion=false; captureGrid(books.map { it.str("id") }.toSet()) } else { gridMotion=false; null }
         val overlay=profileOverlay;val words=wordPage
-        screenMotion.stop(); root.removeAllViews(); addMenu=null; applyRootBackground()
+        screenMotion.stop(); root.removeAllViews(); addMenu=null; root.setBackgroundColor(bg)
         if(!preparingBookReturn){ReaderWindow.configure(window,false,bg); root.requestApplyInsets()}
         if(!preparingBookReturn&&Build.VERSION.SDK_INT>=30) window.insetsController?.setSystemBarsAppearance(if(light) WindowInsetsController.APPEARANCE_LIGHT_STATUS_BARS or WindowInsetsController.APPEARANCE_LIGHT_NAVIGATION_BARS else 0,WindowInsetsController.APPEARANCE_LIGHT_STATUS_BARS or WindowInsetsController.APPEARANCE_LIGHT_NAVIGATION_BARS)
         scroll=ScrollView(this).apply { isFillViewport=true; clipToPadding=false; clipChildren=false }
