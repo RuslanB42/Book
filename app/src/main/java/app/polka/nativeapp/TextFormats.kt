@@ -20,10 +20,10 @@ internal object TextFormats {
         val ext=name.substringAfterLast('.',"").lowercase()
         if(head.size>=68&&String(head,60,8,Charsets.ISO_8859_1).let{it=="BOOKMOBI"||it=="TEXtREAd"})return "mobi"
         if(head.size>=5&&String(head,0,5,Charsets.ISO_8859_1)=="{\\rtf")return "rtf"
-        return when(ext){"txt","text"->"txt";"htm","html","xhtml"->"html";"docx"->"docx";"rtf"->"rtf";"mobi","azw","azw3","prc","pdb","kf8"->"mobi";else->null}
+        return when(ext){"txt","text"->"txt";"htm","html","xhtml"->"html";"docx"->"docx";"odt"->"odt";"doc"->"doc";"rtf"->"rtf";"mobi","azw","azw3","prc","pdb","kf8"->"mobi";else->null}
     }
     fun parse(kind:String,bytes:ByteArray,name:String):Imported=when(kind){
-        "txt"->txt(bytes,name);"html"->html(bytes,name);"docx"->docx(bytes,name);"rtf"->rtf(bytes,name);else->Mobi(bytes,name).read()}
+        "txt"->txt(bytes,name);"html"->html(bytes,name);"docx"->docx(bytes,name);"odt"->odt(bytes,name);"doc"->error("Старый формат Word (DOC) не поддерживается. Сохраните файл как DOCX и добавьте его снова");"rtf"->rtf(bytes,name);else->Mobi(bytes,name).read()}
 
     // ── shared ──
     private fun newBook(name:String,format:String)=JSONObject().put("id",uid()).put("title",name.substringBeforeLast('.').replace('_',' ').trim()).put("authors",JSONArray()).put("genres",JSONArray()).put("format",format).put("fileName",name)
@@ -112,8 +112,8 @@ internal object TextFormats {
             val level=when{style=="title"->1;style.startsWith("heading")->style.removePrefix("heading").toIntOrNull()?:1;style.matches(Regex("\\d"))->style.toInt();style.startsWith("заголовок")->1;else->0}
             val sb=StringBuilder()
             p.getAllElements().toList().filter{local(it)=="r"}.forEach{r->
-                val pr=r.getElementsByTag("w:rPr").firstOrNull();val b=pr?.getElementsByTag("w:b")?.isNotEmpty()==true;val it=pr?.getElementsByTag("w:i")?.isNotEmpty()==true
-                val t=StringBuilder();r.children().forEach{c->when(local(c)){"t"->t.append(esc(c.text()));"tab"->t.append(" ");"br"->t.append("<br>")
+                val pr=r.getElementsByTag("w:rPr").firstOrNull();fun on(tag:String)=pr?.getElementsByTag(tag)?.firstOrNull()?.let{x->x.attr("w:val").lowercase() !in setOf("0","false","off","none")}==true;val b=on("w:b");val it=on("w:i")
+                val t=StringBuilder();r.children().forEach{c->when(local(c)){"t"->t.append(esc(c.wholeText()));"tab"->t.append(" ");"br"->t.append("<br>")
                     "drawing","pict"->c.getAllElements().firstOrNull{x->x.hasAttr("r:embed")||x.hasAttr("r:id")}?.let{x->image(x.attr("r:embed").ifBlank{x.attr("r:id")})}?.let{path->t.append("<img src=\"").append(path).append("\">")}}}
                 var s=t.toString();if(b)s="<strong>$s</strong>";if(it)s="<em>$s</em>";sb.append(s)}
             val inner=sb.toString();if(Jsoup.parse(inner).text().isBlank()&&!inner.contains("<img"))return@forEach
@@ -122,6 +122,34 @@ internal object TextFormats {
             if(level==0&&drafts.isEmpty()&&cur.html.length>60_000&&cur.title.isEmpty()){drafts.add(cur);cur=Draft("Часть ${drafts.size+1}")}}
         drafts.add(cur)
         return assemble(book,drafts,images,assets,bytes,"application/vnd.openxmlformats-officedocument.wordprocessingml.document")}
+
+    // ── ODT ──
+    private fun odt(bytes:ByteArray,name:String):Imported{
+        val files=HashMap<String,ByteArray>()
+        ZipInputStream(ByteArrayInputStream(bytes)).use{z->while(true){val e=z.nextEntry?:break;if(!e.isDirectory&&(e.name=="content.xml"||e.name=="meta.xml"||e.name.startsWith("Pictures/")))files[e.name]=z.readBytes()}}
+        val doc=Jsoup.parse(String(files["content.xml"]?:error("Это не документ OpenDocument (ODT)"),Charsets.UTF_8),"",Parser.xmlParser())
+        val book=newBook(name,"odt")
+        files["meta.xml"]?.let{m->val c=Jsoup.parse(String(m,Charsets.UTF_8),"",Parser.xmlParser())
+            c.getElementsByTag("dc:title").firstOrNull()?.text()?.takeIf{it.isNotBlank()}?.let{book.put("title",it)};c.getElementsByTag("dc:creator").firstOrNull()?.text()?.takeIf{it.isNotBlank()}?.let{book.put("authors",JSONArray(listOf(it)))}}
+        val images=JSONObject();val assets=mutableListOf<AssetRow>();val drafts=mutableListOf<Draft>();var cur=Draft("")
+        fun image(href:String):String?{val data=files[href]?:return null
+            if(!images.has(href)){val mime=when(href.substringAfterLast('.').lowercase()){"png"->"image/png";"gif"->"image/gif";"webp"->"image/webp";else->"image/jpeg"};val a=AssetRow(uid(),mime,data);assets.add(a);images.put(href,JSONObject().put("__polkaBlob",a.id))};return href}
+        fun inline(n:org.jsoup.nodes.Node,out:StringBuilder){when(n){
+            is org.jsoup.nodes.TextNode->out.append(esc(n.wholeText))
+            is Element->when(n.tagName()){"text:s"->out.append(" ".repeat(n.attr("text:c").toIntOrNull()?:1));"text:tab"->out.append(" ");"text:line-break"->out.append("<br>")
+                "draw:image"->image(n.attr("xlink:href"))?.let{out.append("<img src=\"").append(it).append("\">")}
+                "text:note","text:note-citation","text:note-body","text:bookmark","text:bookmark-start","text:bookmark-end"->{}
+                else->n.childNodes().forEach{inline(it,out)}}}}
+        val body=doc.getElementsByTag("office:text").firstOrNull()?:error("Пустой документ")
+        body.getAllElements().toList().filter{(it.tagName()=="text:p"||it.tagName()=="text:h")&&it.parents().none{p->p.tagName()=="text:p"||p.tagName()=="text:h"}}.forEach{p->
+            val level=if(p.tagName()=="text:h")p.attr("text:outline-level").toIntOrNull()?:1 else 0
+            val sb=StringBuilder();p.childNodes().forEach{inline(it,sb)}
+            val inner=sb.toString();if(Jsoup.parse(inner).text().isBlank()&&!inner.contains("<img"))return@forEach
+            if(level in 1..2){if(cur.html.isNotBlank())drafts.add(cur);cur=Draft(Jsoup.parse(inner).text());cur.html.append("<h2>").append(inner).append("</h2>")}
+            else if(level>=3)cur.html.append("<h3>").append(inner).append("</h3>") else cur.html.append("<p>").append(inner).append("</p>")
+            if(level==0&&drafts.isEmpty()&&cur.html.length>60_000&&cur.title.isEmpty()){drafts.add(cur);cur=Draft("Часть ${drafts.size+1}")}}
+        drafts.add(cur)
+        return assemble(book,drafts,images,assets,bytes,"application/vnd.oasis.opendocument.text")}
 
     // ── RTF ──
     private fun rtf(bytes:ByteArray,name:String):Imported{

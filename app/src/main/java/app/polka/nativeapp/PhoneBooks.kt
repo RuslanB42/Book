@@ -40,7 +40,7 @@ internal object PhoneBooks {
     fun kind(name:String,size:Long):String?{val n=name.lowercase();return when{
         n.endsWith(".fb2.zip")||n.endsWith(".fb2")->"FB2";n.endsWith(".epub")->"EPUB";n.endsWith(".mobi")->"MOBI"
         n.endsWith(".azw3")||n.endsWith(".azw")->"AZW";n.endsWith(".cbz")->"CBZ";n.endsWith(".cbr")->"CBR";n.endsWith(".cb7")->"CB7"
-        n.endsWith(".pdf")->"PDF";n.endsWith(".docx")->"DOCX";n.endsWith(".rtf")->"RTF"
+        n.endsWith(".pdf")->"PDF";n.endsWith(".docx")->"DOCX";n.endsWith(".odt")->"ODT";n.endsWith(".fbz")->"FB2";n.endsWith(".prc")||n.endsWith(".kf8")->"MOBI";n.endsWith(".rtf")->"RTF"
         // a text that long is likely a book, not a note or a log
         n.endsWith(".txt")&&size>=100*1024->"TXT"
         else->null}}

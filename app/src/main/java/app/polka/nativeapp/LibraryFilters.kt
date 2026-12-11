@@ -24,7 +24,7 @@ internal object LibraryFilters {
     fun title(g:String)=when(g){"status"->"Статус";"author"->"Автор";"series"->"Серия";"genre"->"Жанр";"type"->"Тип";else->"Язык"}
     private val STATUS=listOf("want","reading","done","paused")
     private val TYPES=listOf("books","comics","docs")
-    fun type(b:JSONObject)=when{isComic(b)->"comics";PageDocs.isDoc(b)||b.str("format").lowercase() in setOf("pdf","docx","rtf","txt","html")->"docs";else->"books"}
+    fun type(b:JSONObject)=when{isComic(b)->"comics";PageDocs.isDoc(b)||b.str("format").lowercase() in setOf("pdf","docx","odt","rtf","txt","html")->"docs";else->"books"}
     private fun lang(b:JSONObject)=b.str("lang").trim().lowercase().take(2).takeIf{it.length==2&&it.all{c->c in 'a'..'z'}}
     fun values(b:JSONObject,g:String):List<String> = when(g){
         "status"->listOf(Library.status(b))

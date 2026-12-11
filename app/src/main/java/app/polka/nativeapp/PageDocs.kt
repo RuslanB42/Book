@@ -20,9 +20,9 @@ internal object PageDocs {
     fun isDoc(book:JSONObject)=book.optJSONObject("doc")!=null
     fun dir(c:android.content.Context,book:JSONObject)=File(c.filesDir,"docs/"+book.optJSONObject("doc")?.str("id"))
     fun drop(c:android.content.Context,book:JSONObject){if(isDoc(book))dir(c,book).deleteRecursively()}
-    /** A ZIP holds a comic when it has pictures but no FB2 and no EPUB package. */
+    /** A ZIP holds a comic when it has pictures but no FB2, no EPUB package and no office document (DOCX, ODT) around them. */
     fun zipIsComic(bytes:ByteArray):Boolean{var images=0;var book=false
-        try{java.util.zip.ZipInputStream(bytes.inputStream()).use{z->while(true){val e=z.nextEntry?:break;val n=e.name.lowercase();if(n.endsWith(".fb2")||n.endsWith(".opf")||n.endsWith("container.xml"))book=true;if(IMAGE.matches(n))images++}}}catch(_:Exception){return false}
+        try{java.util.zip.ZipInputStream(bytes.inputStream()).use{z->while(true){val e=z.nextEntry?:break;val n=e.name.lowercase();if(n.endsWith(".fb2")||n.endsWith(".opf")||n.endsWith("container.xml")||n.startsWith("word/")||n=="[content_types].xml"||n=="content.xml"||n=="mimetype")book=true;if(IMAGE.matches(n))images++}}}catch(_:Exception){return false}
         return !book&&images>0}
 
     /** Natural order: «page 2» before «page 10». */
