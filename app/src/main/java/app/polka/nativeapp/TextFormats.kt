@@ -94,6 +94,7 @@ internal object TextFormats {
         return assemble(book,splitHtml(doc.body()),images,assets,bytes,"text/html")}
 
     // ── DOCX ──
+    private fun isOn(pr:Element?,tag:String):Boolean{val x=pr?.getElementsByTag(tag)?.firstOrNull()?:return false;return x.attr("w:val").lowercase() !in setOf("0","false","off","none")}
     private fun docx(bytes:ByteArray,name:String):Imported{
         val files=HashMap<String,ByteArray>()
         ZipInputStream(ByteArrayInputStream(bytes)).use{z->while(true){val e=z.nextEntry?:break;if(!e.isDirectory&&(e.name.startsWith("word/")||e.name.startsWith("docProps/")))files[e.name]=z.readBytes()}}
@@ -112,7 +113,7 @@ internal object TextFormats {
             val level=when{style=="title"->1;style.startsWith("heading")->style.removePrefix("heading").toIntOrNull()?:1;style.matches(Regex("\\d"))->style.toInt();style.startsWith("заголовок")->1;else->0}
             val sb=StringBuilder()
             p.getAllElements().toList().filter{local(it)=="r"}.forEach{r->
-                val pr=r.getElementsByTag("w:rPr").firstOrNull();fun on(tag:String)=pr?.getElementsByTag(tag)?.firstOrNull()?.let{x->x.attr("w:val").lowercase() !in setOf("0","false","off","none")}==true;val b=on("w:b");val it=on("w:i")
+                val pr=r.getElementsByTag("w:rPr").firstOrNull();val b=isOn(pr,"w:b");val it=isOn(pr,"w:i")
                 val t=StringBuilder();r.children().forEach{c->when(local(c)){"t"->t.append(esc(c.wholeText()));"tab"->t.append(" ");"br"->t.append("<br>")
                     "drawing","pict"->c.getAllElements().firstOrNull{x->x.hasAttr("r:embed")||x.hasAttr("r:id")}?.let{x->image(x.attr("r:embed").ifBlank{x.attr("r:id")})}?.let{path->t.append("<img src=\"").append(path).append("\">")}}}
                 var s=t.toString();if(b)s="<strong>$s</strong>";if(it)s="<em>$s</em>";sb.append(s)}
