@@ -84,12 +84,6 @@ internal class TierLetter(private val a:MainActivity,private val k:Int,size:Floa
         importantForAccessibility=IMPORTANT_FOR_ACCESSIBILITY_NO;setLayerType(LAYER_TYPE_SOFTWARE,null)
         // the gradient is drawn through the text colour's alpha: the theme's default text colour is see-through and faded the letters
         setTextColor(Color.WHITE)}
-    private var lightK=0f;private var lightClock:android.animation.ValueAnimator?=null
-    /** The letter of the row a lifted book is over glows in the row's colour (on the dark page; on a light one the row's band alone shows it). */
-    fun lightUp(on:Boolean,motion:Boolean){if(a.light)return;val c2=Tiers.tone(a,k).second;lightClock?.cancel()
-        fun set(v:Float){lightK=v;if(v<=.01f)setShadowLayer(0f,0f,0f,0) else setShadowLayer(a.d(16)*v,0f,0f,Ui.alpha(c2,(0xb0*v).toInt()))}
-        if(!motion){set(if(on)1f else 0f);return}
-        lightClock=android.animation.ValueAnimator.ofFloat(lightK,if(on)1f else 0f).apply{duration=Motion.STANDARD;interpolator=MotionSpec.enter;addUpdateListener{set(it.animatedValue as Float)};start()}}
     override fun onSizeChanged(w:Int,h:Int,ow:Int,oh:Int){super.onSizeChanged(w,h,ow,oh);val (c1,c2)=Tiers.tone(a,k)
         paint.shader=LinearGradient(0f,0f,0f,h.toFloat(),c1,c2,Shader.TileMode.CLAMP)
         if(glow&&!a.light)setShadowLayer(a.d(14).toFloat(),0f,0f,Ui.alpha(c2,0x66)) else setShadowLayer(0f,0f,0f,0)}
@@ -131,7 +125,6 @@ internal class TierRow(private val a:MainActivity,val k:Int,val covers:FlowRow):
         // after the background: it has padding of its own, which would replace this one (the covers sat 2 dp under the line and 26 above the next)
         setPadding(a.d(8),a.d(14),a.d(8),a.d(14))}
     fun light(on:Boolean,motion:Boolean){if(on==lit)return;lit=on;invalidate()
-        ((getChildAt(0) as? ViewGroup)?.getChildAt(0) as? TierLetter)?.lightUp(on,motion)
         if(!motion){band.alpha=if(on)255 else 0;return}
         android.animation.ValueAnimator.ofInt(band.alpha,if(on)255 else 0).apply{duration=if(on)Motion.STANDARD else Motion.STANDARD;addUpdateListener{band.alpha=it.animatedValue as Int}}.start()}
     override fun onDraw(c:Canvas){super.onDraw(c);if(k in 1..4&&!lit)c.drawRect(a.d(100).toFloat(),0f,(width-a.d(18)).toFloat(),a.d(1).toFloat(),hair)}
