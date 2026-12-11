@@ -100,7 +100,7 @@ class ReadingStatistics(val source:JSONObject,books:List<JSONObject>,val today:L
 }
 
 /** A comic (not a PDF, which is usually a book). */
-internal fun isComic(b:JSONObject)=PageDocs.isDoc(b)&&b.optJSONObject("doc")?.str("type")!="pdf"
+internal fun isComic(b:JSONObject)=PageDocs.isImages(b)
 
 /** Preserve unrelated statistics and daily ledgers while changing an annual target. Called inside a transaction. */
 internal fun changeAnnualGoal(data:JSONObject,year:Int,count:Int?) {
