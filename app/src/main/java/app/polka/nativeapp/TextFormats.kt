@@ -182,7 +182,7 @@ internal object TextFormats {
             "empty-line","notes"->{}
             else->e.children().forEach{block(it,out,false)}}}
         val body=doc.getElementsByTag("body").firstOrNull()?:doc
-        val drafts=body.children().filter{it.tagName()=="section"}.map{s->val d=Draft(s.children().firstOrNull{it.tagName()=="title"}?.text().orEmpty())
+        val drafts=body.children().toList().filter{it.tagName()=="section"}.map{s->val d=Draft(s.children().firstOrNull{it.tagName()=="title"}?.text().orEmpty())
             s.children().forEachIndexed{i,c->block(c,d.html,i==0&&c.tagName()=="title")};d}.ifEmpty{listOf(Draft("").also{d->body.children().forEach{block(it,d.html,false)}})}
         return assemble(book,drafts,images,assets,bytes,"application/zip")}
 
