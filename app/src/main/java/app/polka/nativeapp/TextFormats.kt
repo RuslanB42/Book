@@ -20,10 +20,10 @@ internal object TextFormats {
         val ext=name.substringAfterLast('.',"").lowercase()
         if(head.size>=68&&String(head,60,8,Charsets.ISO_8859_1).let{it=="BOOKMOBI"||it=="TEXtREAd"})return "mobi"
         if(head.size>=5&&String(head,0,5,Charsets.ISO_8859_1)=="{\\rtf")return "rtf"
-        return when(ext){"txt","text"->"txt";"htm","html","xhtml"->"html";"docx"->"docx";"odt"->"odt";"doc"->"doc";"rtf"->"rtf";"mobi","azw","azw3","prc","pdb","kf8"->"mobi";else->null}
+        return when(ext){"txt","text"->"txt";"htm","html","xhtml"->"html";"docx"->"docx";"odt"->"odt";"fb3"->"fb3";"doc"->"doc";"rtf"->"rtf";"mobi","azw","azw3","prc","pdb","kf8"->"mobi";else->null}
     }
     fun parse(kind:String,bytes:ByteArray,name:String):Imported=when(kind){
-        "txt"->txt(bytes,name);"html"->html(bytes,name);"docx"->docx(bytes,name);"odt"->odt(bytes,name);"doc"->error("Старый формат Word (DOC) не поддерживается. Сохраните файл как DOCX и добавьте его снова");"rtf"->rtf(bytes,name);else->Mobi(bytes,name).read()}
+        "txt"->txt(bytes,name);"html"->html(bytes,name);"docx"->docx(bytes,name);"odt"->odt(bytes,name);"fb3"->fb3(bytes,name);"doc"->error("Старый формат Word (DOC) не поддерживается. Сохраните файл как DOCX и добавьте его снова");"rtf"->rtf(bytes,name);else->Mobi(bytes,name).read()}
 
     // ── shared ──
     private fun newBook(name:String,format:String)=JSONObject().put("id",uid()).put("title",name.substringBeforeLast('.').replace('_',' ').trim()).put("authors",JSONArray()).put("genres",JSONArray()).put("format",format).put("fileName",name)
@@ -151,6 +151,40 @@ internal object TextFormats {
             if(level==0&&drafts.isEmpty()&&cur.html.length>60_000&&cur.title.isEmpty()){drafts.add(cur);cur=Draft("Часть ${drafts.size+1}")}}
         drafts.add(cur)
         return assemble(book,drafts,images,assets,bytes,"application/vnd.oasis.opendocument.text")}
+
+    // ── FB3 ──
+    private fun fb3(bytes:ByteArray,name:String):Imported{
+        val files=HashMap<String,ByteArray>()
+        ZipInputStream(ByteArrayInputStream(bytes)).use{z->while(true){val e=z.nextEntry?:break;if(!e.isDirectory)files[e.name]=z.readBytes()}}
+        fun xml(path:String)=files[path]?.let{Jsoup.parse(String(it,Charsets.UTF_8),"",Parser.xmlParser())}
+        val doc=xml("fb3/body.xml")?:error("Это не книга FB3")
+        val rels=xml("fb3/_rels/body.xml.rels")?.select("Relationship")?.associate{r->r.attr("Id") to r.attr("Target")}.orEmpty()
+        val book=newBook(name,"fb3")
+        xml("fb3/description.xml")?.let{d->
+            d.getElementsByTag("main").firstOrNull()?.text()?.takeIf{it.isNotBlank()}?.let{book.put("title",it)}
+            val authors=d.getElementsByTag("fb3-author").map{a->listOf("first-name","middle","last-name").mapNotNull{t->a.getElementsByTag(t).firstOrNull()?.text()?.takeIf{it.isNotBlank()}}.joinToString(" ")}.filter{it.isNotBlank()}
+            if(authors.isNotEmpty())book.put("authors",JSONArray(authors))}
+        val images=JSONObject();val assets=mutableListOf<AssetRow>()
+        fun image(id:String):String?{val path="fb3/"+(rels[id]?:return null).removePrefix("/fb3/").removePrefix("/");val data=files[path]?:files[path.removePrefix("fb3/")]?:return null
+            if(!images.has(path)){val mime=when(path.substringAfterLast('.').lowercase()){"png"->"image/png";"gif"->"image/gif";else->"image/jpeg"};val a=AssetRow(uid(),mime,data);assets.add(a);images.put(path,JSONObject().put("__polkaBlob",a.id))};return path}
+        fun inline(n:org.jsoup.nodes.Node,out:StringBuilder){when(n){
+            is org.jsoup.nodes.TextNode->out.append(esc(n.wholeText))
+            is Element->when(n.tagName()){"strong","b"->{out.append("<strong>");n.childNodes().forEach{inline(it,out)};out.append("</strong>")}
+                "em","emphasis","i"->{out.append("<em>");n.childNodes().forEach{inline(it,out)};out.append("</em>")}
+                "br"->out.append("<br>");"img"->image(n.attr("src"))?.let{out.append("<img src=\"").append(it).append("\">")}
+                "notes","note","footnote"->{}
+                else->n.childNodes().forEach{inline(it,out)}}}}
+        fun block(e:Element,out:StringBuilder,first:Boolean){when(e.tagName()){
+            "title"->{val t=StringBuilder();e.children().forEach{c->c.childNodes().forEach{inline(it,t)};t.append(" ")};out.append(if(first)"<h2>" else "<h3>").append(t.toString().trim()).append(if(first)"</h2>" else "</h3>")}
+            "subtitle"->{val t=StringBuilder();e.childNodes().forEach{inline(it,t)};out.append("<h3>").append(t).append("</h3>")}
+            "p","epigraph-text"->{val t=StringBuilder();e.childNodes().forEach{inline(it,t)};if(Jsoup.parse(t.toString()).text().isNotBlank()||t.contains("<img"))out.append("<p>").append(t).append("</p>")}
+            "img"->image(e.attr("src"))?.let{out.append("<img src=\"").append(it).append("\">")}
+            "empty-line","notes"->{}
+            else->e.children().forEach{block(it,out,false)}}}
+        val body=doc.getElementsByTag("body").firstOrNull()?:doc
+        val drafts=body.children().filter{it.tagName()=="section"}.map{s->val d=Draft(s.children().firstOrNull{it.tagName()=="title"}?.text().orEmpty())
+            s.children().forEachIndexed{i,c->block(c,d.html,i==0&&c.tagName()=="title")};d}.ifEmpty{listOf(Draft("").also{d->body.children().forEach{block(it,d.html,false)}})}
+        return assemble(book,drafts,images,assets,bytes,"application/zip")}
 
     // ── RTF ──
     private fun rtf(bytes:ByteArray,name:String):Imported{

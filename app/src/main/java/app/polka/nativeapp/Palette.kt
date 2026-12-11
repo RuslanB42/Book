@@ -26,7 +26,7 @@ internal object Palette {
     val found=c(0xff5b8def)
 
     /** The kinds of file found on the phone. */
-    fun fileType(kind:String):Int?=when(kind){"EPUB"->c(0xff5b8def);"FB2"->c(0xffe0a63a);"PDF"->c(0xffe06a5a);"CBZ","CBR","CB7"->c(0xff8f7af0)
+    fun fileType(kind:String):Int?=when(kind){"EPUB"->c(0xff5b8def);"FB2","FB3"->c(0xffe0a63a);"PDF"->c(0xffe06a5a);"CBZ","CBR","CB7","CBT"->c(0xff8f7af0)
         "MOBI","AZW"->c(0xff4fb38a);"DOCX","RTF","ODT"->c(0xff6aa0e0);else->null}
 
     /** Filled stars (empty ones are [Ui.icon]). */
