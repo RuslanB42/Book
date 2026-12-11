@@ -11,15 +11,13 @@ import java.io.File
 /**
  * Books made of pages rather than text: comics (CBZ, CBR, CB7, CBT, or a ZIP of pictures) and PDF. Their pages live
  * in the app's own folder (files/docs/<id>): a comic's pictures unpacked in reading order, a PDF as the file itself.
- * The book keeps {"doc":{"id","type":"images"|"pdf"|"djvu","count"}} and «comic» for comics, whose covers are drawn as a
+ * The book keeps {"doc":{"id","type":"images"|"pdf","count"}} and «comic» for comics, whose covers are drawn as a
  * glossy issue (approved «Б2»).
  */
 internal object PageDocs {
     private val IMAGE=Regex(".*\\.(jpe?g|png|webp|gif|bmp)$",RegexOption.IGNORE_CASE)
-    fun isPagesName(name:String)=name.substringAfterLast('.',"").lowercase() in setOf("cbz","cbr","cb7","cbt","pdf","djvu","djv")
+    fun isPagesName(name:String)=name.substringAfterLast('.',"").lowercase() in setOf("cbz","cbr","cb7","cbt","pdf")
     fun isDoc(book:JSONObject)=book.optJSONObject("doc")!=null
-    /** A comic: pictures unpacked into pages (a PDF or a DjVu is a document drawn on demand). */
-    fun isImages(book:JSONObject)=book.optJSONObject("doc")?.str("type")=="images"
     fun dir(c:android.content.Context,book:JSONObject)=File(c.filesDir,"docs/"+book.optJSONObject("doc")?.str("id"))
     fun drop(c:android.content.Context,book:JSONObject){if(isDoc(book))dir(c,book).deleteRecursively()}
     /** A ZIP holds a comic when it has pictures but no FB2, no EPUB package and no office document (DOCX, ODT) around them. */
@@ -43,7 +41,6 @@ internal object PageDocs {
             val magic=String(head,0,8,Charsets.ISO_8859_1)
             return when{
                 magic.startsWith("%PDF")->pdf(a,id,dir,src,name)
-                magic.startsWith("AT&T")->djvu(id,dir,src,name)
                 magic.startsWith("PK")->images(a,id,dir,src,name,"cbz"){emit->java.util.zip.ZipFile(src).use{z->z.entries().toList().filter{!it.isDirectory}.forEach{e->emit(e.name){z.getInputStream(e)}}}}
                 magic.startsWith("Rar!")->images(a,id,dir,src,name,"cbr"){emit->
                     try{com.github.junrar.Archive(src).use{arc->arc.fileHeaders.filter{!it.isDirectory}.forEach{h->emit(h.fileName.replace('\\','/')){val o=java.io.ByteArrayOutputStream();arc.extractFile(h,o);o.toByteArray().inputStream()}}}}
@@ -60,17 +57,6 @@ internal object PageDocs {
         .put("addedAt",System.currentTimeMillis()).put("openedAt",0).put("progress",JSONObject().put("ch",0).put("page",0).put("pct",0)).put("shelves",JSONArray()).put("quotes",JSONArray()).put("bookmarks",JSONArray()).put("notes",JSONArray())
     private fun coverAsset(bmp:Bitmap):AssetRow{val o=java.io.ByteArrayOutputStream();bmp.compress(Bitmap.CompressFormat.JPEG,88,o);return AssetRow(uid(),"image/jpeg",o.toByteArray())}
     private fun content(book:JSONObject)=JSONObject().put("id",book.getString("id")).put("chapters",JSONArray()).put("images",JSONObject()).put("toc",JSONArray())
-
-    /** A DjVu file is kept as it is; its pages are decoded when they are shown. */
-    private fun djvu(id:String,dir:File,src:File,name:String):Imported{
-        val file=File(dir,"doc.djvu");src.renameTo(file)
-        val dj=try{Djvu(file.readBytes())}catch(e:Djvu.Unsupported){throw IllegalArgumentException(e.message)}
-        require(dj.pageCount()>0){"В файле DjVu нет страниц"}
-        val wh=IntArray(2);val px=try{dj.render(0,600,wh)}catch(e:Djvu.Unsupported){throw IllegalArgumentException(e.message)}
-        val bmp=Bitmap.createBitmap(wh[0],wh[1],Bitmap.Config.ARGB_8888);bmp.setPixels(px,0,wh[0],0,0,wh[0],wh[1])
-        val cover=coverAsset(bmp);bmp.recycle()
-        val book=newBook(id,name,"djvu").put("doc",JSONObject().put("id",id).put("type","djvu").put("count",dj.pageCount())).put("size",file.length()).put("cover",JSONObject().put("__polkaBlob",cover.id))
-        return Imported(book,content(book),listOf(cover))}
 
     private fun pdf(a:MainActivity,id:String,dir:File,src:File,name:String):Imported{
         val file=File(dir,"doc.pdf");src.renameTo(file)
@@ -120,7 +106,6 @@ internal object PageDocs {
     /** Builds a CBZ / returns the PDF, for «Скачать файл». */
     fun export(c:android.content.Context,book:JSONObject):Pair<String,ByteArray>{val d=dir(c,book)
         if(book.optJSONObject("doc")?.str("type")=="pdf")return "${book.str("title")}.pdf" to File(d,"doc.pdf").readBytes()
-        if(book.optJSONObject("doc")?.str("type")=="djvu")return "${book.str("title")}.djvu" to File(d,"doc.djvu").readBytes()
         val o=java.io.ByteArrayOutputStream();java.util.zip.ZipOutputStream(o).use{z->File(d,"pages").listFiles()?.sortedBy{it.name}?.forEach{f->z.putNextEntry(java.util.zip.ZipEntry(f.name));f.inputStream().use{it.copyTo(z)};z.closeEntry()}}
         return "${book.str("title")}.cbz" to o.toByteArray()}
 }

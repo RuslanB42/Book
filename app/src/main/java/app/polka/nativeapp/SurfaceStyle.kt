@@ -5,7 +5,35 @@ import android.graphics.drawable.Drawable
 import android.view.View
 import kotlin.math.*
 
-/** Plain opaque controls. No scene capture, optical shaders, bitmap blur or glass highlights. */
+
+/** A restrained glass face: translucent layered tint, a cool lower edge and a narrow specular rim.
+ *  It deliberately avoids a fake live blur: Android's View blur is not a backdrop blur, and blurring the control
+ *  itself would only make text and icons soft. The translucent face lets the real content beneath show through. */
+internal object GlassFace {
+    private val fill=Paint(Paint.ANTI_ALIAS_FLAG)
+    private val rim=Paint(Paint.ANTI_ALIAS_FLAG).apply{style=Paint.Style.STROKE}
+    private val shine=Paint(Paint.ANTI_ALIAS_FLAG)
+    fun draw(c:Canvas,r:RectF,radius:Float,light:Boolean,alpha:Int=255,pressAmount:Float=0f,baseColor:Int?=null){
+        if(r.width()<=0f||r.height()<=0f)return
+        val save=c.save();val path=Path().apply{addRoundRect(r,radius,radius,Path.Direction.CW)};c.clipPath(path)
+        val rawTop=if(light)0xeaffffff.toInt() else 0xd9364659.toInt()
+        val rawBottom=if(light)0xcfe8eef7.toInt() else 0xb91a222e.toInt()
+        val top=baseColor?.let{androidx.core.graphics.ColorUtils.blendARGB(rawTop,it,.16f)}?:rawTop
+        val bottom=baseColor?.let{androidx.core.graphics.ColorUtils.blendARGB(rawBottom,it,.22f)}?:rawBottom
+        fill.shader=LinearGradient(r.left,r.top,r.right,r.bottom,top,bottom,Shader.TileMode.CLAMP)
+        fill.alpha=alpha;c.drawRect(r,fill);fill.shader=null
+        if(pressAmount>0f){fill.shader=null;fill.color=Color.argb((0x22*pressAmount.coerceIn(0f,1f)).toInt(),255,255,255);c.drawRect(r,fill)}
+        val edge=if(light)0xbfffffff.toInt() else 0x66ffffff
+        rim.color=edge;rim.alpha=(alpha*(if(light) .82f else .62f)).toInt();rim.strokeWidth=if(light)1.15f else 1f
+        c.drawRoundRect(RectF(r.left+.5f,r.top+.5f,r.right-.5f,r.bottom-.5f),radius,radius,rim)
+        // A broad, soft reflection near the top edge, not a bright neon outline.
+        shine.shader=LinearGradient(0f,r.top,0f,r.top+radius*1.7f,if(light)0x55ffffff else 0x26ffffff,Color.TRANSPARENT,Shader.TileMode.CLAMP)
+        c.drawRoundRect(r,radius,radius,shine);shine.shader=null
+        c.restoreToCount(save)
+    }
+}
+
+/** Plain controls, or the glass treatment when that appearance is selected. */
 internal class OpaqueSurface(private val a:MainActivity,private val radiusDp:Float=28f,private val selected:Boolean=false,private val sheet:Boolean=false):Drawable(){
  private val paint=Paint(Paint.ANTI_ALIAS_FLAG)
  private val path=Path()
@@ -35,7 +63,7 @@ internal class OpaqueSurface(private val a:MainActivity,private val radiusDp:Flo
  override fun onBoundsChange(bounds:Rect){val r=RectF(bounds);seenHeight?.let{s->val px=s*a.resources.displayMetrics.density;if(r.height()>px)r.inset(0f,(r.height()-px)/2f)};val radius=radiusDp*a.resources.displayMetrics.density;path.rewind();if(flushBottom||flushTop)path.addRoundRect(r,floatArrayOf(if(flushTop)0f else radius,if(flushTop)0f else radius,if(flushTop)0f else radius,if(flushTop)0f else radius,if(flushBottom)0f else radius,if(flushBottom)0f else radius,if(flushBottom)0f else radius,if(flushBottom)0f else radius),Path.Direction.CW)else path.addRoundRect(r,radius,radius,Path.Direction.CW)}
  override fun draw(c:Canvas){if(float&&!flushTop&&!flushBottom)FloatShade.draw(c,a,RectF(bounds),radiusDp*a.resources.displayMetrics.density,themeLight?:a.light,opacity,lift=lift)
   else if(float)FloatShade.drawPath(c,a,path,themeLight?:a.light,opacity,flushBottom,lift)
-  paint.color=fillColor;paint.alpha=opacity;c.drawPath(path,paint)}
+  if(a.glassEnabled){GlassFace.draw(c,RectF(bounds),radiusDp*a.resources.displayMetrics.density,themeLight?:a.light,opacity,press,tint)}else{paint.color=fillColor;paint.alpha=opacity;c.drawPath(path,paint)}}
  override fun isStateful()=true
  // a soft press: the shade eases in under the finger and fades out slowly after it (no white flash)
  override fun onStateChange(state:IntArray):Boolean{val next=state.contains(android.R.attr.state_pressed);if(next==pressed)return false;pressed=next

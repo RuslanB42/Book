@@ -432,7 +432,7 @@ class PolkaNavigation(val a:MainActivity):FrameLayout(a) {
 
     fun bind(tab:String,onSelect:(String)->Unit) {
         choose=onSelect
-        if(theme!=a.light){theme=a.light;background=android.graphics.drawable.GradientDrawable().apply{cornerRadius=a.d(Radius.R28).toFloat();setColor(barColor);if(a.light)setStroke(a.d(1),Ui.line(true))};invalidate()}
+        if(theme!=a.light){theme=a.light;background=if(a.glassEnabled) OpaqueSurface(a,Radius.R28.toFloat()).apply{float=true;lift=Lift.FLOAT} else android.graphics.drawable.GradientDrawable().apply{cornerRadius=a.d(Radius.R28).toFloat();setColor(barColor);if(a.light)setStroke(a.d(1),Ui.line(true))};invalidate()}
         val index=keys.indexOf(tab).coerceAtLeast(0)
         val first=selected<0;selected=index
         items.forEachIndexed{i,v->v.isSelected=i==index;v.setOnClickListener{onSelect(keys[i])}}

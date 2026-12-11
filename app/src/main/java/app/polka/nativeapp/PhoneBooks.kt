@@ -30,7 +30,7 @@ internal object PhoneBooks {
         /** A book format (ticked at once); a PDF, a document or a long text may as well be anything else. */
         val book get()=kind in BOOK
     }
-    private val BOOK=setOf("EPUB","FB2","FB3","MOBI","AZW","CBZ","CBR","CB7","CBT","DJVU")
+    private val BOOK=setOf("EPUB","FB2","FB3","MOBI","AZW","CBZ","CBR","CB7","CBT")
     private const val PREFS="phone-books"
 
     fun allowed(c:Context)=if(Build.VERSION.SDK_INT>=30)Environment.isExternalStorageManager()
@@ -40,7 +40,7 @@ internal object PhoneBooks {
     fun kind(name:String,size:Long):String?{val n=name.lowercase();return when{
         n.endsWith(".fb2.zip")||n.endsWith(".fb2")->"FB2";n.endsWith(".epub")->"EPUB";n.endsWith(".mobi")->"MOBI"
         n.endsWith(".azw3")||n.endsWith(".azw")->"AZW";n.endsWith(".cbz")->"CBZ";n.endsWith(".cbr")->"CBR";n.endsWith(".cb7")->"CB7"
-        n.endsWith(".pdf")->"PDF";n.endsWith(".djvu")||n.endsWith(".djv")->"DJVU";n.endsWith(".docx")->"DOCX";n.endsWith(".odt")->"ODT";n.endsWith(".fb3")->"FB3";n.endsWith(".cbt")->"CBT";n.endsWith(".fbz")->"FB2";n.endsWith(".prc")||n.endsWith(".kf8")->"MOBI";n.endsWith(".rtf")->"RTF"
+        n.endsWith(".pdf")->"PDF";n.endsWith(".docx")->"DOCX";n.endsWith(".odt")->"ODT";n.endsWith(".fb3")->"FB3";n.endsWith(".cbt")->"CBT";n.endsWith(".fbz")->"FB2";n.endsWith(".prc")||n.endsWith(".kf8")->"MOBI";n.endsWith(".rtf")->"RTF"
         // a text that long is likely a book, not a note or a log
         n.endsWith(".txt")&&size>=100*1024->"TXT"
         else->null}}

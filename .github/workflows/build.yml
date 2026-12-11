@@ -34,14 +34,14 @@ jobs:
           exit $code
       - uses: actions/upload-artifact@v4
         with:
-          name: Glyph-2.32.0
+          name: Glyph-2.32.0-glass
           path: app/build/outputs/apk/debug/*.apk
-      - name: Publish APK to apk-out branch
+      - name: Publish APK to apk-glass branch
         run: |
-          mkdir /tmp/out && cp app/build/outputs/apk/debug/*.apk /tmp/out/Glyph-2.32.0.apk
-          cd /tmp/out && git init -q && git checkout -q -b apk-out && git add . 
-          git -c user.name=ci -c user.email=ci@example.com commit -qm "APK 2.32.0"
-          git push -f -q "https://x-access-token:${{ secrets.GITHUB_TOKEN }}@github.com/${{ github.repository }}" apk-out
+          mkdir /tmp/out && cp app/build/outputs/apk/debug/*.apk /tmp/out/Glyph-2.32.0-glass.apk
+          cd /tmp/out && git init -q && git checkout -q -b apk-glass && git add . 
+          git -c user.name=ci -c user.email=ci@example.com commit -qm "APK 2.32.0-glass (liquid glass test)"
+          git push -f -q "https://x-access-token:${{ secrets.GITHUB_TOKEN }}@github.com/${{ github.repository }}" apk-glass
       - name: Unit tests
         continue-on-error: true
         timeout-minutes: 25

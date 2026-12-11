@@ -28,16 +28,6 @@ internal class ImageSource(dir:File):PageSource(){
     override fun render(i:Int,width:Int):Bitmap?{val (w,_)=size(i);var s=1;while(w/(s*2)>=width)s*=2
         return BitmapFactory.decodeFile(files[i].path,BitmapFactory.Options().apply{inSampleSize=s;inPreferredConfig=Bitmap.Config.ARGB_8888})}
 }
-/** A DjVu file: its layers are decoded and composed when a page is asked for, one page at a time. */
-internal class DjvuSource(file:File):PageSource(){
-    private val dj=Djvu(file.readBytes())
-    private val lock=Any()
-    override val count=dj.pageCount()
-    override fun size(i:Int)=dj.pageSize(i).let{it[0] to it[1]}
-    override fun render(i:Int,width:Int):Bitmap?=synchronized(lock){
-        val wh=IntArray(2);val px=dj.render(i,width.coerceIn(64,2400),wh)
-        Bitmap.createBitmap(wh[0],wh[1],Bitmap.Config.ARGB_8888).also{it.setPixels(px,0,wh[0],0,0,wh[0],wh[1])}}
-}
 internal class PdfSource(file:File):PageSource(){
     private val fd=ParcelFileDescriptor.open(file,ParcelFileDescriptor.MODE_READ_ONLY);private val r=PdfRenderer(fd)
     private val sizes=HashMap<Int,Pair<Int,Int>>()
@@ -55,9 +45,9 @@ internal class PdfSource(file:File):PageSource(){
  */
 internal class PageReader(private val a:MainActivity,override val book:JSONObject):AutoHost{
     private val doc=book.optJSONObject("doc")!!
-    /** A comic (not a PDF or a DjVu): no bookmarks — its pages are found by their pictures. */
-    private val comic=doc.str("type")=="images"
-    private val source:PageSource=when(doc.str("type")){"pdf"->PdfSource(File(PageDocs.dir(a,book),"doc.pdf"));"djvu"->DjvuSource(File(PageDocs.dir(a,book),"doc.djvu"));else->ImageSource(PageDocs.dir(a,book))}
+    /** A comic (not a PDF): no bookmarks — its pages are found by their pictures. */
+    private val comic=doc.str("type")!="pdf"
+    private val source:PageSource=if(doc.str("type")=="pdf")PdfSource(File(PageDocs.dir(a,book),"doc.pdf")) else ImageSource(PageDocs.dir(a,book))
     private val n=source.count
     private val io=Executors.newFixedThreadPool(2)
     private val cache=object:LruCache<String,Bitmap>((Runtime.getRuntime().maxMemory()/5).toInt()){override fun sizeOf(k:String,v:Bitmap)=v.byteCount}
@@ -78,7 +68,7 @@ internal class PageReader(private val a:MainActivity,override val book:JSONObjec
         val au=auto;if(au!=null&&au.intercept(e){val c=MotionEvent.obtain(e).apply{action=MotionEvent.ACTION_CANCEL};super.dispatchTouchEvent(c);c.recycle()})return true
         return super.dispatchTouchEvent(e)}}
     /** Time, pages and sittings, counted as in the text reader (see [ReadingTracker]). */
-    private val tracker=ReadingTracker(false,doc.str("type")!="images").also{a.seedTracker(it,book.str("id"))}
+    private val tracker=ReadingTracker(false,doc.str("type")=="pdf").also{a.seedTracker(it,book.str("id"))}
     private var paused=false
     private val heartbeat=object:Runnable{override fun run(){credit();root.postDelayed(this,5000)}}
     private val stage=FrameLayout(a)
