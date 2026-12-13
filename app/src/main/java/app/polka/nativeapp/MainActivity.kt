@@ -31,7 +31,13 @@ class MainActivity : Activity() {
     var books = listOf<JSONObject>()
     /** Books just marked read: their check on the cover comes in with a motion, once. */
     internal val freshRead=mutableSetOf<String>()
-    val covers = object:android.util.LruCache<String,Bitmap>((Runtime.getRuntime().maxMemory()/1024/4).toInt().coerceAtLeast(16*1024)) { override fun sizeOf(key:String,value:Bitmap)=value.allocationByteCount/1024 }
+    val covers = object:android.util.LruCache<String,Bitmap>((Runtime.getRuntime().maxMemory()/1024/4).toInt().coerceAtLeast(16*1024)) { override fun sizeOf(key:String,value:Bitmap)=value.allocationByteCount/1024
+        // a shelf with many books pushes the others' covers out; they stay reachable until memory is really short
+        override fun entryRemoved(evicted:Boolean,key:String,old:Bitmap,new:Bitmap?){if(evicted)synchronized(pushedOut){pushedOut[key]=java.lang.ref.SoftReference(old)}} }
+    private val pushedOut=HashMap<String,java.lang.ref.SoftReference<Bitmap>>()
+    /** A cover that the cache pushed out but memory still holds: it comes back at once, not decoded again (leaving a shelf
+     *  rebuilt the list, and its cards' covers blinked in one by one). */
+    private fun pushedOutCover(id:String):Bitmap?=synchronized(pushedOut){pushedOut[id]?.get()}?.takeIf{!it.isRecycled}?.also{covers.put(id,it)}
     lateinit var root: FrameLayout
     lateinit var page: LinearLayout
     internal lateinit var scroll: ScrollView
@@ -317,7 +323,7 @@ class MainActivity : Activity() {
     }
     fun requestCover(book:JSONObject,done:(Bitmap?)->Unit) {
         val id=book.optJSONObject("cover")?.str("__polkaBlob")?.takeIf { it.isNotBlank() } ?: return
-        covers.get(id)?.let { done(it); return }
+        (covers.get(id)?:pushedOutCover(id))?.let { done(it); return }
         look({
             val bytes=library.dao.asset(id)?.bytes
             val bitmap=bytes?.let { BookImages.decode(it,900) }
@@ -343,7 +349,7 @@ class MainActivity : Activity() {
         val png=up.hasAlpha(); val out=ByteArrayOutputStream(); up.compress(if(png) Bitmap.CompressFormat.PNG else Bitmap.CompressFormat.JPEG,90,out)
         return AssetRow(uid(),if(png) "image/png" else "image/jpeg",out.toByteArray()) to up
     }
-    fun cover(book:JSONObject): Bitmap? = book.optJSONObject("cover")?.str("__polkaBlob")?.let { covers.get(it) }
+    fun cover(book:JSONObject): Bitmap? = book.optJSONObject("cover")?.str("__polkaBlob")?.let { covers.get(it)?:pushedOutCover(it) }
     fun <T> compute(action:()->T,failed:((Exception)->Unit)?=null,done:(T)->Unit):java.util.concurrent.Future<*> = cpu.submit { try { val result=action();runOnUiThread { if(!isFinishing && !isDestroyed)done(result) } }catch(e:Exception){if(e !is InterruptedException && !Thread.currentThread().isInterrupted)runOnUiThread { if(!isFinishing && !isDestroyed){failed?.invoke(e);errorDialog(e)} }} }
     fun work(action:()->Unit, failed:((Exception)->Unit)?=null, done:()->Unit={}) { if(io.isShutdown) return; io.execute { try { action(); runOnUiThread { if(!isFinishing && !isDestroyed) done() } } catch(e:Exception) { runOnUiThread { importDialog?.dismiss(); importDialog=null; if(!isFinishing && !isDestroyed) { failed?.invoke(e); if(!initialized) { bootFinished=true; recoveryScreen(e) } else errorDialog(e) } } } } }
     fun dialog() = PolkaSheetBuilder(this)
