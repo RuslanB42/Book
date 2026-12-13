@@ -57,7 +57,7 @@ internal class GoalRoadOverlay(private val a:MainActivity,private val model:Read
         fun round(kind:String,desc:String,click:()->Unit)=FrameLayout(a).apply{isClickable=true;contentDescription=desc;setOnClickListener{click()}
             addView(Glyph(a,kind,a.fg),FrameLayout.LayoutParams(a.d(19),a.d(19),Gravity.CENTER));a.press(this)}
         bar.addView(a.backButton("Назад"){close()},LinearLayout.LayoutParams(a.d(Size.TOUCH),a.d(Size.TOUCH)))
-        // approved «Мой год в книгах»: the years small in the middle of the bar (this one bright), the page below
+        // approved «Цель на год»: the years small in the middle of the bar (this one bright), the page below
         tabs=a.line().apply{gravity=Gravity.CENTER}
         bar.addView(HorizontalScrollView(a).apply{isHorizontalScrollBarEnabled=false;overScrollMode=View.OVER_SCROLL_NEVER;addView(tabs)},LinearLayout.LayoutParams(0,-2,1f).apply{marginStart=a.d(10);marginEnd=a.d(10)})
         bar.addView(round("share","Поделиться годом в книгах"){openShare()},LinearLayout.LayoutParams(a.d(46),a.d(46)))
@@ -111,7 +111,7 @@ internal class GoalRoadOverlay(private val a:MainActivity,private val model:Read
         val list=yearBooks(model,data,year);val goal=model.target(year);val y=year
         val layer=FrameLayout(a).apply{setBackgroundColor(Ui.veil(a.light));isClickable=true;setOnClickListener{closeShare()}}
         val box=a.column().apply{gravity=Gravity.CENTER_HORIZONTAL}
-        val img=ImageView(a).apply{scaleType=ImageView.ScaleType.FIT_CENTER;elevation=a.d(16).toFloat();clipToOutline=true;contentDescription="Мой год в книгах — $y"
+        val img=ImageView(a).apply{scaleType=ImageView.ScaleType.FIT_CENTER;elevation=a.d(16).toFloat();clipToOutline=true;contentDescription="Цель на год — $y"
             outlineProvider=object:ViewOutlineProvider(){override fun getOutline(v:View,o:Outline){o.setRoundRect(0,0,v.width,v.height,a.d(22).toFloat())}};isClickable=true}
         val sh=frame.height-insets.top-insets.bottom;val ph=min((sh*.68f).toInt(),a.d(560));val pw=ph*9/16
         box.addView(img,LinearLayout.LayoutParams(pw,ph))
@@ -139,7 +139,7 @@ internal class GoalRoadOverlay(private val a:MainActivity,private val model:Read
     private fun send(y:Int){val bmp=poster?:return;val dir=File(a.cacheDir,"calendar-share").apply{mkdirs()};val file=File(dir,"Polka-goal-$y.png")
         a.work({file.outputStream().use{bmp.compress(Bitmap.CompressFormat.PNG,100,it)}}){
             val uri=FileProvider.getUriForFile(a,"${a.packageName}.calendar",file)
-            a.startActivity(Intent.createChooser(Intent(Intent.ACTION_SEND).apply{type="image/png";putExtra(Intent.EXTRA_STREAM,uri);clipData=ClipData.newUri(a.contentResolver,"Мой год в книгах",uri);addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)},"Поделиться"))}}
+            a.startActivity(Intent.createChooser(Intent(Intent.ACTION_SEND).apply{type="image/png";putExtra(Intent.EXTRA_STREAM,uri);clipData=ClipData.newUri(a.contentResolver,"Цель на год",uri);addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)},"Поделиться"))}}
 }
 
 /** Five plain stars, filled yellow up to the rating; the rest are grey outlines. */

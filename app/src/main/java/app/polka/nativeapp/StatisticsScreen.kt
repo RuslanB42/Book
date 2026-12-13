@@ -415,8 +415,8 @@ internal class StatisticsScreen(private val a:MainActivity,private val data:JSON
         add(box)
     }
 
-    /** «Мой год в книгах» (approved): the year, the three numbers as tiles, the year's latest books with their stars and
-     *  hours; the card (or its button) opens the whole year. */
+    /** «Цель на год» (approved): the goal ring with the books done in its middle, beside it the hours read and the
+     *  average rating as two tiles; the card (or its button) opens the whole year. */
     private fun books(){
         val box=surface(Palette.reached(light),.86f,.12f,.8f)
         a.goalCard=box
@@ -425,23 +425,38 @@ internal class StatisticsScreen(private val a:MainActivity,private val data:JSON
         fun bind(){box.removeAllViews()
             val list=yearBooks(model,data,today.year);val target=model.target(today.year)
             val top=a.line().apply{gravity=Gravity.CENTER_VERTICAL}
-            val title=a.column();title.addView(kicker("Мой год в книгах"));title.addView(a.text("${today.year}",Type.H1,a.fg,true,serif=true).apply{includeFontPadding=false;setPadding(0,a.d(6),0,0)})
-            top.addView(title,LinearLayout.LayoutParams(0,-2,1f))
-            val expand=FrameLayout(a).apply{isClickable=true;contentDescription="Открыть год в книгах";setOnClickListener{openRoad(box,years){bind()}}
+            top.addView(kicker("Цель на год"),LinearLayout.LayoutParams(0,-2,1f))
+            val expand=FrameLayout(a).apply{isClickable=true;contentDescription="Открыть цель на год";setOnClickListener{openRoad(box,years){bind()}}
                 background=GradientDrawable().apply{shape=GradientDrawable.OVAL;setColor(Ui.fill(light))}
                 addView(Glyph(a,"expand",a.fg),FrameLayout.LayoutParams(a.d(15),a.d(15),Gravity.CENTER));a.press(this)}
             top.addView(expand,LinearLayout.LayoutParams(a.d(34),a.d(34)).apply{marginStart=a.d(10)})
             box.addView(top)
             if(list.isEmpty()&&target<=0){space(box,16);box.addView(a.emptyGoal(today.year),LinearLayout.LayoutParams(-1,-2));return}
-            space(box,16);box.addView(a.yearTiles(list,target,false),LinearLayout.LayoutParams(-1,-2))
-            // the latest books in one row, newest first
-            if(list.isNotEmpty()){val gap=9;val w=((a.resources.configuration.screenWidthDp-40-36-gap*4)/5).coerceAtMost(72)
-                // the covers stay on one line even when a cell has more under it
-                val row=a.line().apply{clipChildren=false;clipToPadding=false;gravity=Gravity.TOP}
-                list.sortedByDescending{it.end}.take(5).forEach{yb->row.addView(a.yearBookCell(yb,a.d(w)),LinearLayout.LayoutParams(-2,-2).apply{if(row.childCount>0)marginStart=a.d(gap)})}
-                space(box,18);box.addView(row,LinearLayout.LayoutParams(-1,-2))}
+            val done=list.size;val ms=list.sumOf{it.ms};val hours=ms/3_600_000L
+            val rated=list.map{Rating.halves(it.book)/2.0}.filter{it>0}
+            val ringDp=minOf(144,(a.resources.configuration.screenWidthDp-40-36-18)*47/100);val ring=a.d(ringDp)
+            val row=a.line().apply{gravity=Gravity.CENTER_VERTICAL}
+            val dial=FrameLayout(a)
+            dial.addView(GoalRingView(a,if(target>0)done.toFloat()/target else 1f),FrameLayout.LayoutParams(-1,-1))
+            val mid=a.column().apply{gravity=Gravity.CENTER}
+            mid.addView(a.text("$done",50f,a.fg,true,serif=true).apply{includeFontPadding=false;maxLines=1})
+            mid.addView(a.text(if(target>0)"из $target" else booksWord(done),Type.BODY,Ui.ink2(light),true,serif=true).apply{includeFontPadding=false;maxLines=1;setPadding(0,a.d(4),0,0)})
+            dial.addView(mid,FrameLayout.LayoutParams(-1,-1))
+            row.addView(dial,LinearLayout.LayoutParams(ring,ring))
+            val side=a.column()
+            fun stat(icon:View,chip:Int,value:CharSequence){
+                val t=a.line().apply{gravity=Gravity.CENTER_VERTICAL;background=pill(Ui.fill(light),18);setPadding(a.d(12),0,a.d(12),0)}
+                t.addView(FrameLayout(a).apply{background=GradientDrawable().apply{shape=GradientDrawable.OVAL;setColor(chip)};addView(icon,FrameLayout.LayoutParams(a.d(18),a.d(18),Gravity.CENTER))},LinearLayout.LayoutParams(a.d(34),a.d(34)).apply{marginEnd=a.d(10)})
+                t.addView(a.text("",Type.H2,a.fg,true,serif=true).apply{text=value;maxLines=1},LinearLayout.LayoutParams(0,-2,1f))
+                side.addView(t,LinearLayout.LayoutParams(-1,a.d((ringDp-10)/2)).apply{if(side.childCount>0)topMargin=a.d(10)})}
+            fun unit(main:String,tail:String)=android.text.SpannableStringBuilder(main).apply{val st=length;append(" $tail");setSpan(android.text.style.ForegroundColorSpan(Ui.ink2(light)),st,length,0);setSpan(android.text.style.AbsoluteSizeSpan(Type.SECONDARY.toInt(),true),st,length,0)}
+            val gold=StarRow.starYellow(a);val green=Palette.reached(light)
+            stat(ChipIcon(a,"hourglass",green,false),Ui.alpha(green,if(light)0x24 else 0x2e),if(hours>0)unit("$hours","ч") else unit("${ms/60_000L}","мин"))
+            stat(ChipIcon(a,"star",gold,true),Ui.alpha(gold,0x33),if(rated.isEmpty())"—" else String.format(java.util.Locale("ru"),"%.1f",rated.average()))
+            row.addView(side,LinearLayout.LayoutParams(0,-2,1f).apply{marginStart=a.d(18)})
+            space(box,16);box.addView(row,LinearLayout.LayoutParams(-1,-2))
             box.isClickable=true;box.setOnClickListener{openRoad(box,years){bind()}}
-            box.contentDescription="Мой год в книгах: ${list.size}"+if(target>0)" из $target" else ""}
+            box.contentDescription="Цель на год: $done"+(if(target>0)" из $target" else "")+", за чтением ${if(hours>0)"$hours ч" else "${ms/60_000L} мин"}"+if(rated.isNotEmpty())", средняя оценка ${String.format(java.util.Locale("ru"),"%.1f",rated.average())}" else ""}
         bind();add(box)
     }
     /** «Тир-лист»: the year's ratings as five short rows of small covers; the card opens the whole list. */

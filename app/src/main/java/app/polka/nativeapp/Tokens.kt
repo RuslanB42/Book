@@ -36,7 +36,7 @@ internal object Type {
     const val LARGE=34f
     /** Totals in the statistics, a number being typed in. */
     const val NUMBER=40f
-    /** Not a step of the scale: the year on «Мой год в книгах», a poster's own numeral. */
+    /** Not a step of the scale: the year on «Цель на год», a poster's own numeral. */
     const val POSTER=84f
     /** The step a computed size falls on. */
     fun snap(sp:Float)=when{sp<12.25f->CAPTION;sp<13.75f->SECONDARY;sp<15.25f->TEXT;sp<16.75f->BODY;sp<18.5f->TITLE;sp<23f->H2;sp<32f->H1;sp<39f->LARGE;sp<44f->NUMBER;else->sp}
