@@ -242,7 +242,7 @@ internal class TierListOverlay(private val a:MainActivity,private val model:Read
         var y=year;var k=kind;var g=genre
         val all=Tiers.books(model,null)
         val gs=all.flatMap{genresOf(it)}.distinct().sortedWith(compareBy(java.text.Collator.getInstance(java.util.Locale("ru"))){it})
-        val body=a.column().apply{setPadding(a.d(20),a.d(4),a.d(20),a.d(8))}
+        val body=a.column().apply{setPadding(0,0,0,a.d(8))}
         val button=a.button("Показать",true){}
         var sheet:android.app.AlertDialog?=null
         fun count(){val n=filteredBy(y,k,g).size
