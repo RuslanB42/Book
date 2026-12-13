@@ -162,11 +162,11 @@ internal class TierListOverlay(private val a:MainActivity,private val model:Read
     fun show(){
         frame.isClickable=true;frame.setBackgroundColor(a.bg);frame.elevation=a.d(30).toFloat()
         val bar=a.line().apply{gravity=Gravity.CENTER_VERTICAL;setPadding(a.d(16),a.d(8),a.d(16),0)}
-        fun round(kind:String,desc:String,click:(View)->Unit)=FrameLayout(a).apply{isClickable=true;contentDescription=desc;setOnClickListener{click(this)}
+        fun round(kind:String,desc:String,click:()->Unit)=FrameLayout(a).apply{isClickable=true;contentDescription=desc;setOnClickListener{click()}
             addView(Glyph(a,kind,a.fg),FrameLayout.LayoutParams(a.d(19),a.d(19),Gravity.CENTER));a.press(this)}
         bar.addView(a.backButton("Назад"){close()},LinearLayout.LayoutParams(a.d(Size.TOUCH),a.d(Size.TOUCH)))
         bar.addView(a.text("ТИР-ЛИСТ",Type.SECONDARY,a.muted,true).apply{letterSpacing=.06f;gravity=Gravity.CENTER},LinearLayout.LayoutParams(0,-2,1f))
-        val filters=round("sliders","Фильтры"){openFilters(it)};filterButton=filters
+        val filters=round("sliders","Фильтры"){openFilters()};filterButton=filters
         bar.addView(filters,LinearLayout.LayoutParams(a.d(46),a.d(46)))
         col.addView(bar)
         col.addView(countText.apply{setPadding(a.d(22),a.d(14),a.d(22),a.d(10))})
@@ -227,7 +227,8 @@ internal class TierListOverlay(private val a:MainActivity,private val model:Read
     // ───── filters ─────
     private fun genresOf(b:JSONObject)=b.optJSONArray("genres")?.strings().orEmpty().mapNotNull{Genres.name(it)}.distinct()
     /** The finished books the filters let through. */
-    private fun filtered()=Tiers.books(model,year).filter{b->(kind==null||(kind=="comic")==isComic(b))&&(genre==null||genre in genresOf(b))}
+    private fun filteredBy(y:Int?,k:String?,g:String?)=Tiers.books(model,y).filter{b->(k==null||(k=="comic")==isComic(b))&&(g==null||g in genresOf(b))}
+    private fun filtered()=filteredBy(year,kind,genre)
     private val kinds=listOf<String?>(null,"book","comic")
     private val kindNames=listOf("Книги и комиксы","Книги","Комиксы")
     /** The button wears the page's own ink while some filter is on. */
@@ -235,39 +236,36 @@ internal class TierListOverlay(private val a:MainActivity,private val model:Read
         b.background=if(on)GradientDrawable().apply{shape=GradientDrawable.OVAL;setColor(a.fg)} else null
         (b.getChildAt(0) as? Glyph)?.let{b.removeView(it)};b.addView(Glyph(a,"sliders",if(on)a.bg else a.fg),FrameLayout.LayoutParams(a.d(19),a.d(19),Gravity.CENTER))}
     private fun refilter(){scroll.scrollTo(0,0);bind(true)}
-    /** The filters in one card under the button: the year, books or comics (only when there are both), the genre
-     *  (only when the books have any) as chips; a chosen chip filters the list at once and the card stays open. */
-    private fun openFilters(anchor:View){if(menu!=null||drag!=null||closing)return
-        val layer=FrameLayout(a).apply{isClickable=true;setOnClickListener{closeMenu()}}
-        val card=FrameLayout(a).apply{background=GradientDrawable().apply{setColor(Ui.card(a.light));cornerRadius=a.d(Radius.R20).toFloat()}
-            elevation=a.d(16).toFloat();clipToOutline=true;isClickable=true}
-        val body=a.column().apply{setPadding(a.d(16),a.d(14),a.d(16),a.d(16))}
+    /** The filters in the app's own sheet: the year, books or comics (only when there are both), the genre (only when
+     *  the books have any) as chips; nothing changes until «Показать …», whose count follows the chips. */
+    private fun openFilters(){if(menu!=null||drag!=null||closing)return
+        var y=year;var k=kind;var g=genre
         val all=Tiers.books(model,null)
         val gs=all.flatMap{genresOf(it)}.distinct().sortedWith(compareBy(java.text.Collator.getInstance(java.util.Locale("ru"))){it})
+        val body=a.column().apply{setPadding(a.d(20),a.d(4),a.d(20),a.d(8))}
+        val button=a.button("Показать",true){}
+        var sheet:android.app.AlertDialog?=null
+        fun count(){val n=filteredBy(y,k,g).size
+            button.text=if(n==0)"Ничего не найдено" else "Показать ${MainActivity.countBooks(n)}";button.isEnabled=n>0;button.alpha=if(n>0)1f else .4f}
         fun fill(){body.removeAllViews()
             fun group(title:String,names:List<String>,chosen:Int,pick:(Int)->Unit){
-                body.addView(a.text(title,Type.SECONDARY,a.muted,true),LinearLayout.LayoutParams(-2,-2).apply{if(body.childCount>0)topMargin=a.d(18)})
+                body.addView(a.text(title,Type.SECONDARY,a.muted,true),LinearLayout.LayoutParams(-2,-2).apply{topMargin=a.d(if(body.childCount>0)22 else 10)})
                 val flow=FlowRow(a,a.d(8),a.d(8),false,false){false}
                 names.forEachIndexed{i,n->val on=i==chosen
-                    flow.addView(a.text(n,Type.TEXT,if(on)a.bg else a.fg,on).apply{gravity=Gravity.CENTER;minHeight=a.d(38);setPadding(a.d(14),0,a.d(14),0);maxLines=1;isClickable=true;contentDescription=n
+                    flow.addView(a.text(n,Type.TEXT,if(on)a.bg else a.fg,on).apply{gravity=Gravity.CENTER;minHeight=a.d(40);setPadding(a.d(16),0,a.d(16),0);maxLines=1;isClickable=true;contentDescription=n
                         background=GradientDrawable().apply{cornerRadius=a.d(Radius.R20).toFloat();setColor(if(on)a.fg else Ui.fill(a.light))}
-                        setOnClickListener{if(i!=chosen){frame.haptic(a,Haptic.SELECT);pick(i);paintFilterButton();fill()}};a.press(this)})}
+                        setOnClickListener{if(i!=chosen){frame.haptic(a,Haptic.SELECT);pick(i);fill();count()}};a.press(this)})}
                 body.addView(flow,LinearLayout.LayoutParams(-1,-2).apply{topMargin=a.d(10)})}
             val ys=listOf<Int?>(null)+years
-            group("Год",ys.map{it?.toString()?:"Все годы"},ys.indexOf(year)){i->year=ys[i];refilter()}
-            if(all.any{isComic(it)}&&all.any{!isComic(it)}||kind!=null)group("Тип",kindNames,kinds.indexOf(kind)){i->kind=kinds[i];refilter()}
-            if(gs.isNotEmpty()||genre!=null){val opts=listOf<String?>(null)+gs
-                group("Жанр",listOf("Все жанры")+gs,opts.indexOf(genre).coerceAtLeast(0)){i->genre=opts[i];refilter()}}}
-        fill()
-        val at=IntArray(2);anchor.getLocationInWindow(at);val f=IntArray(2);frame.getLocationInWindow(f)
-        val y=at[1]-f[1]+anchor.height+a.d(8);val maxH=frame.height-y-a.d(24)
-        card.addView(object:ScrollView(a){override fun onMeasure(w:Int,h:Int){super.onMeasure(w,MeasureSpec.makeMeasureSpec(maxH,MeasureSpec.AT_MOST))}}
-            .apply{isVerticalScrollBarEnabled=false;overScrollMode=View.OVER_SCROLL_NEVER;addView(body)},FrameLayout.LayoutParams(-1,-2))
-        layer.addView(card,FrameLayout.LayoutParams(frame.width-a.d(32),-2).apply{leftMargin=a.d(16);topMargin=y})
-        frame.addView(layer,FrameLayout.LayoutParams(-1,-1));menu=layer
-        // the card grows out of its button (see MotionSpec, asks)
-        if(motion){card.pivotX=(at[0]-f[0]+anchor.width/2-a.d(16)).toFloat();card.pivotY=0f;card.scaleX=.94f;card.scaleY=.94f;card.alpha=0f
-            card.animate().scaleX(1f).scaleY(1f).alpha(1f).setDuration(MotionSpec.ASK_IN).setInterpolator(MotionSpec.enter).start()}}
+            group("Год",ys.map{it?.toString()?:"Все годы"},ys.indexOf(y)){i->y=ys[i]}
+            if(all.any{isComic(it)}&&all.any{!isComic(it)}||k!=null)group("Тип",kindNames,kinds.indexOf(k)){i->k=kinds[i]}
+            if(gs.isNotEmpty()||g!=null){val opts=listOf<String?>(null)+gs
+                group("Жанр",listOf("Все жанры")+gs,opts.indexOf(g).coerceAtLeast(0)){i->g=opts[i]}}}
+        fill();count()
+        button.setOnClickListener{if(!button.isEnabled)return@setOnClickListener;year=y;kind=k;genre=g;sheet?.dismiss();refilter()}
+        val foot=a.column().apply{setPadding(a.d(20),a.d(10),a.d(20),a.d(16));addView(button,LinearLayout.LayoutParams(-1,-2))}
+        sheet=a.dialog().setTitle("Фильтры").setView(ScrollView(a).apply{isVerticalScrollBarEnabled=false;overScrollMode=View.OVER_SCROLL_NEVER;addView(body)}).setFooter(foot)
+            .setHeaderAction("Сбросить"){y=initialYear;k=null;g=null;fill();count()}.show()}
     private fun closeMenu(){val layer=menu?:return;menu=null;val card=layer.getChildAt(0)
         if(motion)card.animate().scaleX(.96f).scaleY(.96f).alpha(0f).setDuration(MotionSpec.ASK_OUT).setInterpolator(MotionSpec.exit).withEndAction{frame.removeView(layer)}.start() else frame.removeView(layer)}
 

@@ -439,8 +439,8 @@ internal class StatisticsScreen(private val a:MainActivity,private val data:JSON
             val dial=FrameLayout(a)
             dial.addView(GoalRingView(a,if(target>0)done.toFloat()/target else 1f),FrameLayout.LayoutParams(-1,-1))
             val mid=a.column().apply{gravity=Gravity.CENTER}
-            mid.addView(a.text("$done",50f,a.fg,true,serif=true).apply{includeFontPadding=false;maxLines=1})
-            mid.addView(a.text(if(target>0)"из $target" else booksWord(done),Type.BODY,Ui.ink2(light),true,serif=true).apply{includeFontPadding=false;maxLines=1;setPadding(0,a.d(4),0,0)})
+            mid.addView(a.text("$done",50f,a.fg,true,serif=true).apply{includeFontPadding=false;maxLines=1},LinearLayout.LayoutParams(-2,-2))
+            mid.addView(a.text(if(target>0)"из $target" else booksWord(done),Type.BODY,Ui.ink2(light),true,serif=true).apply{includeFontPadding=false;maxLines=1;setPadding(0,a.d(4),0,0)},LinearLayout.LayoutParams(-2,-2))
             dial.addView(mid,FrameLayout.LayoutParams(-1,-1))
             row.addView(dial,LinearLayout.LayoutParams(ring,ring))
             val side=a.column()

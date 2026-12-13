@@ -22,7 +22,7 @@ internal class Glyph(private val a:MainActivity,private val kind:String,var ink:
     override fun onDraw(c:Canvas){
         // the same icons as everywhere else in the app
         val z=min(width,height).toFloat();c.save();c.translate((width-z)/2,(height-z)/2);c.scale(z/24f,z/24f)
-        IosIcons.draw(c,when(kind){"back"->"back";"expand"->"expand";else->"share"},ink);c.restore()}
+        IosIcons.draw(c,kind,ink);c.restore()}
 }
 
 // ───────────────────────── year menu on the card ─────────────────────────
