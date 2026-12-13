@@ -63,9 +63,10 @@ internal object Palette {
     /** The year's and the tier list's gold light. */
     fun gold(l:Boolean)=if(l)c(0xfff5b52a) else c(0xffe0a12a)
 
-    /** A tier's light and deep tone (approved «Приглушённая»: S red, A orange, B amber, C yellow, D green). */
-    fun tier(l:Boolean,k:Int):Pair<Int,Int> =if(l)when(k){0->c(0xffd9625c) to c(0xffb8433d);1->c(0xffd98a4a) to c(0xffb0662a);2->c(0xffcfa548) to c(0xffa37c22);3->c(0xffb5a83e) to c(0xff8a7f22);else->c(0xff7fa650) to c(0xff5c8233)}
-        else when(k){0->c(0xfff2a3a0) to c(0xffd9625c);1->c(0xfff2c49b) to c(0xffd98a4a);2->c(0xfff0d79a) to c(0xffcfa548);3->c(0xffe8e2a0) to c(0xffbdb45a);else->c(0xffc9e3a2) to c(0xff8fb862)}
+    /** A tier's light and deep tone: S red, A orange, B yellow, C lime, D green — saturated and far apart in hue, so the
+     *  letters tell apart at a glance; deeper on a light page. */
+    fun tier(l:Boolean,k:Int):Pair<Int,Int> =if(l)when(k){0->c(0xffee5a4f) to c(0xffc9302a);1->c(0xffff9a3d) to c(0xffe06a0a);2->c(0xfff5c518) to c(0xffd09a00);3->c(0xff9ccc3a) to c(0xff6fa01a);else->c(0xff35c27a) to c(0xff12975a)}
+        else when(k){0->c(0xffff8a80) to c(0xffff4d42);1->c(0xffffb066) to c(0xffff8a1f);2->c(0xffffdd55) to c(0xfff5bd0a);3->c(0xffc3e85a) to c(0xff8fd024);else->c(0xff5fe0a0) to c(0xff24c47c)}
     /** Not rated yet. */
     val untiered=c(0xff8a8a90)
 }

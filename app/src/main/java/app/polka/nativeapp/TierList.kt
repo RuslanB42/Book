@@ -1,18 +1,11 @@
 package app.polka.nativeapp
 
-import android.content.ClipData
-import android.content.ContentValues
-import android.content.Intent
 import android.graphics.*
 import android.graphics.drawable.GradientDrawable
 import android.graphics.drawable.InsetDrawable
-import android.os.Build
-import android.provider.MediaStore
 import android.view.*
 import android.widget.*
-import androidx.core.content.FileProvider
 import org.json.JSONObject
-import java.io.File
 import kotlin.math.*
 
 /** Ratings shown as tiers: S is five stars, D is one. Dropping a book into another row changes its rating. */
@@ -133,29 +126,27 @@ internal class TierRow(private val a:MainActivity,val k:Int,val covers:FlowRow):
 /**
  * Тир-лист — opened from its card in the statistics. Rows S…D are the ratings 5…1; a long press lifts a cover,
  * the row under the finger lights up in its colour and opens a place, letting go puts the book there and saves the
- * new rating. A short tap opens the book card. The share button makes a picture of the list.
+ * new rating. A short tap opens the book card.
  */
 internal class TierListOverlay(private val a:MainActivity,private val model:ReadingStatistics,startYear:Int?,private val source:()->View?,private val onClose:()->Unit):SwipeClosable{
     private val motion get()=!a.reducedMotion
     private val years=Tiers.years(model)
     private var year:Int?=startYear?.takeIf{it in years}?:years.firstOrNull()
+    private val initialYear=year
     private val frame=Frame()
     private val col=a.column()
     private val scroll=ScrollView(a).apply{isVerticalScrollBarEnabled=false;overScrollMode=View.OVER_SCROLL_IF_CONTENT_SCROLLS;clipToPadding=false;isVerticalFadingEdgeEnabled=true;setFadingEdgeLength(a.d(24))}
     private val page=a.column().apply{clipChildren=false;clipToPadding=false}
-    // approved (variant А): one list for everything, narrowed by pills above it — the year, books or comics, the genre;
-    // a pill opens a short menu under itself, a chosen filter turns the pill white and names what is chosen
+    // one list for everything, narrowed by the filters behind one button in the bar — the year, books or comics, the genre;
+    // the button turns white while a filter is on
     private var kind:String?=null
     private var genre:String?=null
-    private val pills=a.line().apply{gravity=Gravity.CENTER_VERTICAL}
-    private val pillStrip=HorizontalScrollView(a).apply{isHorizontalScrollBarEnabled=false;overScrollMode=View.OVER_SCROLL_NEVER;clipToPadding=false;setPadding(a.d(18),0,a.d(18),0);addView(pills)}
+    private var filterButton:FrameLayout?=null
     private var menu:FrameLayout?=null
     private val countText=a.text("",Type.TEXT,a.muted)
     private val rowsBox=a.column().apply{clipChildren=false;clipToPadding=false}
     private val rows=mutableListOf<TierRow>()
     private var closing=false
-    private var share:FrameLayout?=null
-    private var poster:Bitmap?=null
     private val shown=HashMap<String,Int>()
     // it grows out of its card on the statistics and folds back into it (see CardMorph)
     private val morph=CardMorph(a,frame,col,source,24)
@@ -171,14 +162,14 @@ internal class TierListOverlay(private val a:MainActivity,private val model:Read
     fun show(){
         frame.isClickable=true;frame.setBackgroundColor(a.bg);frame.elevation=a.d(30).toFloat()
         val bar=a.line().apply{gravity=Gravity.CENTER_VERTICAL;setPadding(a.d(16),a.d(8),a.d(16),0)}
-        fun round(kind:String,desc:String,click:()->Unit)=FrameLayout(a).apply{isClickable=true;contentDescription=desc;setOnClickListener{click()}
+        fun round(kind:String,desc:String,click:(View)->Unit)=FrameLayout(a).apply{isClickable=true;contentDescription=desc;setOnClickListener{click(this)}
             addView(Glyph(a,kind,a.fg),FrameLayout.LayoutParams(a.d(19),a.d(19),Gravity.CENTER));a.press(this)}
         bar.addView(a.backButton("Назад"){close()},LinearLayout.LayoutParams(a.d(Size.TOUCH),a.d(Size.TOUCH)))
         bar.addView(a.text("ТИР-ЛИСТ",Type.SECONDARY,a.muted,true).apply{letterSpacing=.06f;gravity=Gravity.CENTER},LinearLayout.LayoutParams(0,-2,1f))
-        bar.addView(round("share","Поделиться тир-листом"){openShare()},LinearLayout.LayoutParams(a.d(46),a.d(46)))
+        val filters=round("sliders","Фильтры"){openFilters(it)};filterButton=filters
+        bar.addView(filters,LinearLayout.LayoutParams(a.d(46),a.d(46)))
         col.addView(bar)
-        col.addView(pillStrip,LinearLayout.LayoutParams(-1,a.d(36)).apply{topMargin=a.d(18)})
-        col.addView(countText.apply{setPadding(a.d(22),a.d(8),a.d(22),a.d(10))})
+        col.addView(countText.apply{setPadding(a.d(22),a.d(14),a.d(22),a.d(10))})
         page.addView(rowsBox)
         scroll.addView(page,ViewGroup.LayoutParams(-1,-2))
         col.addView(scroll,LinearLayout.LayoutParams(-1,0,1f))
@@ -239,45 +230,43 @@ internal class TierListOverlay(private val a:MainActivity,private val model:Read
     private fun filtered()=Tiers.books(model,year).filter{b->(kind==null||(kind=="comic")==isComic(b))&&(genre==null||genre in genresOf(b))}
     private val kinds=listOf<String?>(null,"book","comic")
     private val kindNames=listOf("Книги и комиксы","Книги","Комиксы")
-    /** The pills: the year always; books or comics only when there are both; the genre only when the books have any. */
-    private fun renderPills(){pills.removeAllViews();val all=Tiers.books(model,null)
-        fun add(label:String,on:Boolean,open:(View)->Unit){val ink=if(on)a.bg else a.fg
-            val p=a.line().apply{gravity=Gravity.CENTER_VERTICAL;setPadding(a.d(14),0,a.d(11),0);isClickable=true;contentDescription=label
-                background=GradientDrawable().apply{cornerRadius=a.d(Radius.R20).toFloat();setColor(if(on)a.fg else Ui.fill(a.light))};a.press(this)}
-            p.addView(a.text(label,Type.TEXT,ink,true).apply{maxLines=1})
-            p.addView(IconView(a,"chevdown",ink),LinearLayout.LayoutParams(a.d(13),a.d(13)).apply{marginStart=a.d(6)})
-            p.setOnClickListener{open(p)}
-            pills.addView(p,LinearLayout.LayoutParams(-2,a.d(36)).apply{if(pills.childCount>0)marginStart=a.d(8)})}
-        val ys=listOf<Int?>(null)+years
-        add(year?.toString()?:"Все годы",year!=null){v->choose(v,ys.map{it?.toString()?:"Все годы"},ys.indexOf(year)){i->year=ys[i];refilter()}}
-        if(all.any{isComic(it)}&&all.any{!isComic(it)}||kind!=null)
-            add(kindNames[kinds.indexOf(kind)],kind!=null){v->choose(v,kindNames,kinds.indexOf(kind)){i->kind=kinds[i];refilter()}}
-        val gs=all.flatMap{genresOf(it)}.distinct().sortedWith(compareBy(java.text.Collator.getInstance(java.util.Locale("ru"))){it})
-        if(gs.isNotEmpty()||genre!=null){val opts=listOf<String?>(null)+gs
-            add(genre?:"Жанр",genre!=null){v->choose(v,listOf("Все жанры")+gs,opts.indexOf(genre).coerceAtLeast(0)){i->genre=opts[i];refilter()}}}
-    }
+    /** The button wears the page's own ink while some filter is on. */
+    private fun paintFilterButton(){val b=filterButton?:return;val on=kind!=null||genre!=null||year!=initialYear
+        b.background=if(on)GradientDrawable().apply{shape=GradientDrawable.OVAL;setColor(a.fg)} else null
+        (b.getChildAt(0) as? Glyph)?.let{b.removeView(it)};b.addView(Glyph(a,"sliders",if(on)a.bg else a.fg),FrameLayout.LayoutParams(a.d(19),a.d(19),Gravity.CENTER))}
     private fun refilter(){scroll.scrollTo(0,0);bind(true)}
-    /** A short menu under [anchor]: the chosen line marked with a tick; picking one closes it. */
-    private fun choose(anchor:View,items:List<String>,chosen:Int,pick:(Int)->Unit){if(menu!=null||drag!=null||closing)return
+    /** The filters in one card under the button: the year, books or comics (only when there are both), the genre
+     *  (only when the books have any) as chips; a chosen chip filters the list at once and the card stays open. */
+    private fun openFilters(anchor:View){if(menu!=null||drag!=null||closing)return
         val layer=FrameLayout(a).apply{isClickable=true;setOnClickListener{closeMenu()}}
         val card=FrameLayout(a).apply{background=GradientDrawable().apply{setColor(Ui.card(a.light));cornerRadius=a.d(Radius.R20).toFloat()}
             elevation=a.d(16).toFloat();clipToOutline=true;isClickable=true}
-        val list=a.column().apply{setPadding(a.d(6),a.d(6),a.d(6),a.d(6))}
-        items.forEachIndexed{i,t->val on=i==chosen
-            val row=a.line().apply{gravity=Gravity.CENTER_VERTICAL;setPadding(a.d(14),0,a.d(12),0);isClickable=true;contentDescription=t
-                if(on)background=GradientDrawable().apply{setColor(Ui.fill(a.light));cornerRadius=a.d(Radius.R12).toFloat()}
-                setOnClickListener{closeMenu();if(i!=chosen)pick(i)};a.press(this)}
-            row.addView(a.text(t,Type.TEXT,a.fg,on).apply{maxLines=1;ellipsize=android.text.TextUtils.TruncateAt.END},LinearLayout.LayoutParams(0,-2,1f))
-            if(on)row.addView(IconView(a,"check",a.fg),LinearLayout.LayoutParams(a.d(16),a.d(16)).apply{marginStart=a.d(12)})
-            list.addView(row.apply{minimumHeight=a.d(Size.TOUCH)},LinearLayout.LayoutParams(-1,-2))}
-        card.addView(ScrollView(a).apply{isVerticalScrollBarEnabled=false;overScrollMode=View.OVER_SCROLL_NEVER;addView(list)},FrameLayout.LayoutParams(-1,-1))
+        val body=a.column().apply{setPadding(a.d(16),a.d(14),a.d(16),a.d(16))}
+        val all=Tiers.books(model,null)
+        val gs=all.flatMap{genresOf(it)}.distinct().sortedWith(compareBy(java.text.Collator.getInstance(java.util.Locale("ru"))){it})
+        fun fill(){body.removeAllViews()
+            fun group(title:String,names:List<String>,chosen:Int,pick:(Int)->Unit){
+                body.addView(a.text(title,Type.SECONDARY,a.muted,true),LinearLayout.LayoutParams(-2,-2).apply{if(body.childCount>0)topMargin=a.d(18)})
+                val flow=FlowRow(a,a.d(8),a.d(8),false,false){false}
+                names.forEachIndexed{i,n->val on=i==chosen
+                    flow.addView(a.text(n,Type.TEXT,if(on)a.bg else a.fg,on).apply{gravity=Gravity.CENTER;minHeight=a.d(38);setPadding(a.d(14),0,a.d(14),0);maxLines=1;isClickable=true;contentDescription=n
+                        background=GradientDrawable().apply{cornerRadius=a.d(Radius.R20).toFloat();setColor(if(on)a.fg else Ui.fill(a.light))}
+                        setOnClickListener{if(i!=chosen){frame.haptic(a,Haptic.SELECT);pick(i);paintFilterButton();fill()}};a.press(this)})}
+                body.addView(flow,LinearLayout.LayoutParams(-1,-2).apply{topMargin=a.d(10)})}
+            val ys=listOf<Int?>(null)+years
+            group("Год",ys.map{it?.toString()?:"Все годы"},ys.indexOf(year)){i->year=ys[i];refilter()}
+            if(all.any{isComic(it)}&&all.any{!isComic(it)}||kind!=null)group("Тип",kindNames,kinds.indexOf(kind)){i->kind=kinds[i];refilter()}
+            if(gs.isNotEmpty()||genre!=null){val opts=listOf<String?>(null)+gs
+                group("Жанр",listOf("Все жанры")+gs,opts.indexOf(genre).coerceAtLeast(0)){i->genre=opts[i];refilter()}}}
+        fill()
         val at=IntArray(2);anchor.getLocationInWindow(at);val f=IntArray(2);frame.getLocationInWindow(f)
-        val w=maxOf(anchor.width,a.d(210));val x=(at[0]-f[0]).coerceIn(a.d(16),maxOf(a.d(16),frame.width-a.d(16)-w));val y=at[1]-f[1]+anchor.height+a.d(8)
-        val h=minOf(items.size*a.d(44)+a.d(12),frame.height-y-a.d(24))
-        layer.addView(card,FrameLayout.LayoutParams(w,h).apply{leftMargin=x;topMargin=y})
+        val y=at[1]-f[1]+anchor.height+a.d(8);val maxH=frame.height-y-a.d(24)
+        card.addView(object:ScrollView(a){override fun onMeasure(w:Int,h:Int){super.onMeasure(w,MeasureSpec.makeMeasureSpec(maxH,MeasureSpec.AT_MOST))}}
+            .apply{isVerticalScrollBarEnabled=false;overScrollMode=View.OVER_SCROLL_NEVER;addView(body)},FrameLayout.LayoutParams(-1,-2))
+        layer.addView(card,FrameLayout.LayoutParams(frame.width-a.d(32),-2).apply{leftMargin=a.d(16);topMargin=y})
         frame.addView(layer,FrameLayout.LayoutParams(-1,-1));menu=layer
-        // the menu grows out of its pill (see MotionSpec, asks)
-        if(motion){card.pivotX=(at[0]-f[0]-x+anchor.width/2).toFloat();card.pivotY=0f;card.scaleX=.94f;card.scaleY=.94f;card.alpha=0f
+        // the card grows out of its button (see MotionSpec, asks)
+        if(motion){card.pivotX=(at[0]-f[0]+anchor.width/2-a.d(16)).toFloat();card.pivotY=0f;card.scaleX=.94f;card.scaleY=.94f;card.alpha=0f
             card.animate().scaleX(1f).scaleY(1f).alpha(1f).setDuration(MotionSpec.ASK_IN).setInterpolator(MotionSpec.enter).start()}}
     private fun closeMenu(){val layer=menu?:return;menu=null;val card=layer.getChildAt(0)
         if(motion)card.animate().scaleX(.96f).scaleY(.96f).alpha(0f).setDuration(MotionSpec.ASK_OUT).setInterpolator(MotionSpec.exit).withEndAction{frame.removeView(layer)}.start() else frame.removeView(layer)}
@@ -286,7 +275,7 @@ internal class TierListOverlay(private val a:MainActivity,private val model:Read
     private fun bind(animated:Boolean){
         val list=Tiers.group(a,filtered())
         countText.text=Tiers.count(list)
-        renderPills()
+        paintFilterButton()
         shown.clear();list.forEach{shown[it.str("id")]=tierOf(it)}
         fun build(){fill(rowsBox,list)}
         if(animated&&motion){rowsBox.animate().cancel();rowsBox.animate().alpha(0f).setDuration(Motion.FAST).withEndAction{build();rowsBox.translationY=a.d(8).toFloat()
@@ -315,7 +304,7 @@ internal class TierListOverlay(private val a:MainActivity,private val model:Read
     private var drag:Drag?=null
     private fun where(v:View):RectF{val l=IntArray(2);v.getLocationInWindow(l);val f=IntArray(2);frame.getLocationInWindow(f)
         val x=(l[0]-f[0]).toFloat();val y=(l[1]-f[1]).toFloat();return RectF(x,y,x+v.width,y+v.height)}
-    private fun startDrag(cv:View,b:JSONObject){if(drag!=null||closing||share!=null)return
+    private fun startDrag(cv:View,b:JSONObject){if(drag!=null||closing)return
         val flow=cv.parent as? FlowRow?:return;val row=rows.firstOrNull{it.covers===flow}?:return
         val r=where(cv);val idx=flow.indexOfChild(cv)
         val (w,h)=sizeOf(b,row.k==5)
@@ -370,7 +359,7 @@ internal class TierListOverlay(private val a:MainActivity,private val model:Read
             .setDuration(Motion.STANDARD).setInterpolator(MotionSpec.enter).withEndAction{settle()}.start()
     }
     /** A book without a rating, tapped: the five tiers to put it in (it flies there), or its card. */
-    private fun placeMenu(cv:View,b:JSONObject){if(menu!=null||drag!=null||closing||share!=null)return
+    private fun placeMenu(cv:View,b:JSONObject){if(menu!=null||drag!=null||closing)return
         val layer=FrameLayout(a).apply{isClickable=true;setOnClickListener{closeMenu()}}
         val card=FrameLayout(a).apply{background=GradientDrawable().apply{setColor(Ui.card(a.light));cornerRadius=a.d(Radius.R20).toFloat()};elevation=a.d(16).toFloat();isClickable=true}
         val inner=a.column().apply{setPadding(a.d(8),a.d(8),a.d(8),a.d(4))}
@@ -410,95 +399,18 @@ internal class TierListOverlay(private val a:MainActivity,private val model:Read
 
     /** The main screen is rebuilt when a book is saved (a rating set here): the list stays open on top of it. */
     fun reattach(){keepStats();if(closing||frame.parent===a.root)return;(frame.parent as? ViewGroup)?.removeView(frame);a.root.addView(frame,FrameLayout.LayoutParams(-1,-1))}
-    fun back(){if(menu!=null)closeMenu() else if(share!=null)closeShare() else close()}
-    fun close(){if(closing)return;closing=true;closeShare();closeMenu()
+    fun back(){if(menu!=null)closeMenu() else close()}
+    fun close(){if(closing)return;closing=true;closeMenu()
         val d=drag;if(d!=null){frame.removeView(d.float);drag=null}
-        fun done(){(frame.parent as? ViewGroup)?.removeView(frame);if(a.tierList===this)a.tierList=null;poster?.recycle();poster=null}
+        fun done(){(frame.parent as? ViewGroup)?.removeView(frame);if(a.tierList===this)a.tierList=null}
         // the card under the list is brought up to date first, so the list folds back into the new picture
         keepStats();onClose();keepStats()
         if(!motion){done();return}
         morph.close{done()}}
-    // a swipe back: only over the list itself (no menu, picture or dragged book over it)
+    // a swipe back: only over the list itself (no menu or dragged book over it)
     override val swipeView:View get()=frame
-    override fun swipeReady()=!closing&&motion&&menu==null&&share==null&&drag==null
+    override fun swipeReady()=!closing&&motion&&menu==null&&drag==null
     override fun swipeMove(dx:Float)=morph.hold(dx)
     override fun swipeEnd(go:Boolean){if(go)close() else morph.settle()}
 
-    // ───── share picture ─────
-    private fun openShare(){if(share!=null||drag!=null)return
-        val list=Tiers.group(a,filtered()).filter{tierOf(it)>=0}
-        val layer=FrameLayout(a).apply{setBackgroundColor(Ui.veil(a.light));isClickable=true;setOnClickListener{closeShare()}}
-        val box=a.column().apply{gravity=Gravity.CENTER_HORIZONTAL}
-        val title=if(kind=="comic")(if(year!=null)"Мои комиксы $year" else "Мои комиксы") else if(year!=null)"Мой $year в книгах" else "Мои книги"
-        val bmp=TierPoster.render(a,title,genre,list);poster?.recycle();poster=bmp
-        val img=ImageView(a).apply{setImageBitmap(bmp);scaleType=ImageView.ScaleType.FIT_CENTER;elevation=a.d(16).toFloat();clipToOutline=true;isClickable=true;contentDescription="Тир-лист"
-            outlineProvider=object:ViewOutlineProvider(){override fun getOutline(v:View,o:Outline){o.setRoundRect(0,0,v.width,v.height,a.d(22).toFloat())}}}
-        val maxW=a.resources.displayMetrics.widthPixels-a.d(48);val maxH=(frame.height*.66f).toInt()
-        val k=min(maxW.toFloat()/bmp.width,maxH.toFloat()/bmp.height)
-        box.addView(img,LinearLayout.LayoutParams((bmp.width*k).toInt(),(bmp.height*k).toInt()))
-        val acts=a.line().apply{gravity=Gravity.CENTER}
-        fun act(label:String,primary:Boolean,click:()->Unit)=a.text(label,Type.BODY,if(primary)a.bg else a.fg,true).apply{gravity=Gravity.CENTER;isClickable=true
-            background=GradientDrawable().apply{setColor(if(primary)a.fg else Ui.press(a.light));cornerRadius=a.d(Radius.R24).toFloat()};setOnClickListener{click()};a.press(this)}
-        acts.addView(act("Сохранить",false){save()},LinearLayout.LayoutParams(0,a.d(48),1f))
-        acts.addView(act("Отправить",true){send()},LinearLayout.LayoutParams(0,a.d(48),1f).apply{marginStart=a.d(10)})
-        box.addView(acts,LinearLayout.LayoutParams((bmp.width*k).toInt(),-2).apply{topMargin=a.d(20)})
-        layer.addView(box,FrameLayout.LayoutParams(-2,-2,Gravity.CENTER))
-        frame.addView(layer,FrameLayout.LayoutParams(-1,-1));share=layer
-        // a picture to keep or send, over the page: it shows and grows a little in place
-        if(motion){layer.alpha=0f;layer.animate().alpha(1f).setDuration(MotionSpec.ASK_IN).setInterpolator(MotionSpec.enter).start()
-            img.scaleX=.94f;img.scaleY=.94f;img.alpha=0f
-            img.animate().scaleX(1f).scaleY(1f).alpha(1f).setDuration(MotionSpec.ASK_IN).setInterpolator(MotionSpec.enter).start()}
-    }
-    private fun closeShare(){val layer=share?:return;share=null
-        if(motion)layer.animate().alpha(0f).setDuration(MotionSpec.ASK_OUT).setInterpolator(MotionSpec.exit).withEndAction{frame.removeView(layer)}.start() else frame.removeView(layer)}
-    private fun fileName()="Glyph-tier-${year?:"all"}${kind?.let{"-$it"}?:""}.png"
-    private fun send(){val bmp=poster?:return;val dir=File(a.cacheDir,"calendar-share").apply{mkdirs()};val file=File(dir,fileName())
-        a.work({file.outputStream().use{bmp.compress(Bitmap.CompressFormat.PNG,100,it)}}){
-            val uri=FileProvider.getUriForFile(a,"${a.packageName}.calendar",file)
-            a.startActivity(Intent.createChooser(Intent(Intent.ACTION_SEND).apply{type="image/png";putExtra(Intent.EXTRA_STREAM,uri);clipData=ClipData.newUri(a.contentResolver,"Тир-лист",uri);addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)},"Поделиться"))}}
-    private fun save(){val bmp=poster?:return
-        if(Build.VERSION.SDK_INT<29){send();return}
-        val name=fileName()
-        if(Build.VERSION.SDK_INT>=29)a.work({val values=ContentValues().apply{put(MediaStore.Images.Media.DISPLAY_NAME,name);put(MediaStore.Images.Media.MIME_TYPE,"image/png");put(MediaStore.Images.Media.RELATIVE_PATH,"Pictures/Glyph");put(MediaStore.Images.Media.IS_PENDING,1)}
-            val r=a.contentResolver;val uri=r.insert(MediaStore.Images.Media.EXTERNAL_CONTENT_URI,values)?:error("no uri")
-            r.openOutputStream(uri)?.use{bmp.compress(Bitmap.CompressFormat.PNG,100,it)}
-            values.clear();values.put(MediaStore.Images.Media.IS_PENDING,0);r.update(uri,values,null,null)},
-            failed={Notice.short(a,Notice.Kind.ERROR,"Не получилось сохранить")}){Notice.short(a,Notice.Kind.OK,"Сохранено в галерею");closeShare()}}
-}
-
-/** The picture to share: the title, the count and every non-empty tier with its covers, on the same golden backdrop. */
-internal object TierPoster{
-    fun render(a:MainActivity,title:String,genre:String?,books:List<JSONObject>):Bitmap{
-        val W=1080;val pad=64f;val labelW=150f;val cw=118f;val ch=177f;val gap=16f
-        val perLine=max(1,((W-pad*2-labelW+gap)/(cw+gap)).toInt())
-        val groups=(0..4).map{k->Tiers.sorted(books.filter{Tiers.tierOf(a,it)==k})}.withIndex().filter{it.value.isNotEmpty()}
-        val heights=groups.map{g->val lines=(g.value.size+perLine-1)/perLine;max(150f,lines*ch+(lines-1)*gap)+48f}
-        val top=330f;val H=(top+heights.sum()+pad+40f).toInt().coerceAtLeast(720)
-        val bmp=Bitmap.createBitmap(W,H,Bitmap.Config.ARGB_8888);val c=Canvas(bmp)
-        c.drawColor(a.bg)
-        Glow.face(W,H,a.bg,Palette.gold(a.light),W*.5f,0f,W*1.6f,if(a.light).12f else .16f,2.6f*1.7f*1.7f)?.let{c.drawBitmap(it,0f,0f,null);it.recycle()}
-        val tp=Paint(Paint.ANTI_ALIAS_FLAG)
-        tp.typeface=PolkaFonts.sans(600);tp.textSize=30f;tp.letterSpacing=.08f;tp.color=a.muted;c.drawText("ТИР-ЛИСТ",pad,130f,tp);tp.letterSpacing=0f
-        tp.typeface=PolkaFonts.serif(a,true);tp.textSize=74f;tp.color=a.fg;c.drawText(title,pad,222f,tp)
-        tp.typeface=PolkaFonts.sans(400);tp.textSize=34f;tp.color=a.muted;c.drawText(Tiers.count(books)+(genre?.let{", ${it.lowercase()}"}?:""),pad,278f,tp)
-        tp.typeface=PolkaFonts.display(600);tp.textSize=30f;tp.color=a.muted;tp.textAlign=Paint.Align.RIGHT;c.drawText("Glyph",W-pad,130f,tp);tp.textAlign=Paint.Align.LEFT
-        val hair=Paint().apply{color=Ui.fill(a.light)}
-        var y=top
-        groups.forEachIndexed{gi,g->val k=g.index;val h=heights[gi]
-            if(gi>0)c.drawRect(pad+labelW,y,W-pad,y+2f,hair)
-            val (c1,c2)=Tiers.tone(a,k)
-            tp.typeface=PolkaFonts.serif(a,true);tp.textSize=104f;tp.textAlign=Paint.Align.CENTER
-            tp.shader=LinearGradient(0f,y+40f,0f,y+150f,c1,c2,Shader.TileMode.CLAMP);c.drawText(Tiers.letters[k],pad+labelW/2-14f,y+24f+104f*.78f+20f,tp);tp.shader=null;tp.textAlign=Paint.Align.LEFT
-            g.value.forEachIndexed{i,b->val line=i/perLine;val col=i%perLine
-                val x=pad+labelW+col*(cw+gap);val cy=y+24f+line*(ch+gap)
-                // a series: its next two issues fanned behind the first, quieter, as in the list
-                val fan=Tiers.members[b.str("id")]?.take(3)?:listOf(b)
-                for(fi in fan.indices.reversed()){val ib=fan[fi]
-                    val cv=CoverView(a,ib,a.cover(ib));cv.measure(View.MeasureSpec.makeMeasureSpec(cw.toInt(),View.MeasureSpec.EXACTLY),View.MeasureSpec.makeMeasureSpec(ch.toInt(),View.MeasureSpec.EXACTLY))
-                    cv.layout(0,0,cw.toInt(),ch.toInt());c.save();c.translate(x+(if(fi>0)10f else 0f),cy)
-                    if(fi>0){c.rotate(if(fi==1)4.5f else 9f,cw/2,ch);val g=if(fi==1)191 else 140;c.saveLayer(-40f,-40f,cw+40f,ch+40f,Paint().apply{colorFilter=LightingColorFilter(Color.rgb(g,g,g),0)})}
-                    cv.draw(c);if(fi>0)c.restore();c.restore()}}
-            y+=h}
-        return bmp
-    }
 }
