@@ -260,9 +260,20 @@ internal class EdgeLine(private val a:MainActivity,private val ink:Int,private v
 }
 
 /** Line icons for «Рекорды»: a bolt (fastest), an hourglass (longest sitting), lines of a page (most pages in a day). */
-internal class RecordIcon(private val a:MainActivity,private val kind:String,private val ink:Int):View(a){
-    override fun onDraw(c:Canvas){val s=min(width,height)/24f;c.save();c.translate(width/2f-12f*s,height/2f-12f*s);c.scale(s,s)
-        IosIcons.draw(c,when(kind){"bolt"->"bolt";"hour"->"hourglass";else->"sheet"},ink);c.restore()}
+/** A record's tile: a rounded square in the record's colour, deeper toward a corner, a white line icon and two small
+ *  sparks at its edge. */
+internal class RecordTile(private val a:MainActivity,private val kind:String,private val color:Int):View(a){
+    private val p=Paint(Paint.ANTI_ALIAS_FLAG);private val box=RectF();private val spark=Path()
+    init{importantForAccessibility=IMPORTANT_FOR_ACCESSIBILITY_NO}
+    private fun star(cx:Float,cy:Float,r:Float){spark.rewind();val k=r*.28f
+        spark.moveTo(cx,cy-r);spark.quadTo(cx+k,cy-k,cx+r,cy);spark.quadTo(cx+k,cy+k,cx,cy+r);spark.quadTo(cx-k,cy+k,cx-r,cy);spark.quadTo(cx-k,cy-k,cx,cy-r);spark.close()}
+    override fun onDraw(c:Canvas){val w=width.toFloat();val h=height.toFloat();val d=a.resources.displayMetrics.density
+        box.set(0f,0f,w,h);val r=14f*d
+        val deep=Color.rgb((Color.red(color)*.72f).toInt(),(Color.green(color)*.72f).toInt(),(Color.blue(color)*.72f).toInt())
+        p.shader=LinearGradient(0f,0f,w,h,color,deep,Shader.TileMode.CLAMP);c.drawRoundRect(box,r,r,p);p.shader=null
+        val z=22f*d/24f;c.save();c.translate(w/2f-12f*z,h/2f-12f*z);c.scale(z,z);IosIcons.draw(c,when(kind){"bolt"->"bolt";"hour"->"hourglass";else->"sheet"},Color.WHITE);c.restore()
+        p.style=Paint.Style.FILL;p.color=Color.argb(235,255,255,255);star(w-9f*d,9f*d,4.6f*d);c.drawPath(spark,p)
+        p.color=Color.argb(170,255,255,255);star(w-16.5f*d,6f*d,2.4f*d);c.drawPath(spark,p)}
 }
 
 /** The streak's week as one strip of seven segments (approved): lit, kept by a freeze, missed; today's fills up. */
