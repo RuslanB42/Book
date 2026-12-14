@@ -52,8 +52,11 @@ internal object Words {
     private const val FACTOR=19.0/81.0
     /** FSRS-4.5 default weights. */
     private val W=doubleArrayOf(0.4872,1.4003,3.7145,13.8206,5.1618,1.2298,0.8975,0.031,1.6474,0.1367,1.0461,2.1072,0.0793,0.3246,1.587,0.2272,2.8755)
-    /** New words a day, so a lesson never drowns in them. */
-    const val NEW_PER_DAY=5
+    /** New words a day, so a lesson never drowns in them (from «Слова» in settings, 10 by default). */
+    fun newPerDay(a:MainActivity)=a.prefs.optInt("wordsNew",10).coerceIn(1,50)
+    /** «Ещё слова» at the end of a lesson: this many more new ones. */
+    const val EXTRA=5
+    fun waiting(a:MainActivity)=all(a).count{it.optInt("reps")==0}
     const val KNOWN=4
 
     fun list(a:MainActivity):JSONArray=a.prefs.optJSONArray("words")?:JSONArray().also{a.prefs.put("words",it)}
@@ -104,19 +107,25 @@ internal object Words {
         return out.distinct()}
 
     private fun initD(g:Int)=(W[4]-exp(W[5]*(g-1))+1).coerceIn(1.0,10.0)
-    /** One answer, graded by the app: 1 wrong, 2 right but slow, 3 right, 4 right at once. */
+    private class Step(val s:Double,val d:Double)
+    /** The memory after answer [g] (1 wrong, 2 hard, 3 good, 4 easy): FSRS, nothing is stored here. */
+    private fun step(w:JSONObject,g:Int,now:Long):Step{
+        if(w.optInt("reps")==0||!w.has("s"))return Step(W[g-1],initD(g))
+        val s0=w.optDouble("s",W[2]).coerceAtLeast(.1);val d0=w.optDouble("dif",5.0)
+        val elapsed=max(0.0,(now-w.optLong("last",now))/DAY.toDouble())
+        val r=(1+FACTOR*elapsed/s0).pow(DECAY)
+        val d=(W[7]*initD(4)+(1-W[7])*(d0-W[6]*(g-3))).coerceIn(1.0,10.0)
+        val s=if(g>1)s0*(exp(W[8])*(11-d0)*s0.pow(-W[9])*(exp(W[10]*(1-r))-1)*(if(g==2)W[15] else 1.0)*(if(g==4)W[16] else 1.0)+1)
+              else min(s0,W[11]*d0.pow(-W[12])*((s0+1).pow(W[13])-1)*exp(W[14]*(1-r)))
+        return Step(s,d)}
+    /** In how many days the word would come back after answer [g] (a wrong one: in ten minutes). */
+    fun preview(w:JSONObject,g:Int,now:Long=System.currentTimeMillis()):Double=if(g==1)10.0/1440 else max(1L,step(w,g,now).s.roundToLong()).toDouble()
+    /** One answer, graded: 1 wrong, 2 right but hard (slow, a hint, a typo), 3 right, 4 right at once. */
     fun grade(a:MainActivity,w:JSONObject,g:Int,now:Long=System.currentTimeMillis()){
-        val s:Double;val d:Double
-        if(w.optInt("reps")==0||!w.has("s")){s=W[g-1];d=initD(g)}
-        else{val s0=w.optDouble("s",W[2]).coerceAtLeast(.1);val d0=w.optDouble("dif",5.0)
-            val elapsed=max(0.0,(now-w.optLong("last",now))/DAY.toDouble())
-            val r=(1+FACTOR*elapsed/s0).pow(DECAY)
-            d=(W[7]*initD(4)+(1-W[7])*(d0-W[6]*(g-3))).coerceIn(1.0,10.0)
-            s=if(g>1)s0*(exp(W[8])*(11-d0)*s0.pow(-W[9])*(exp(W[10]*(1-r))-1)*(if(g==2)W[15] else 1.0)*(if(g==4)W[16] else 1.0)+1)
-              else min(s0,W[11]*d0.pow(-W[12])*((s0+1).pow(W[13])-1)*exp(W[14]*(1-r)))}
+        val n=step(w,g,now);val s=n.s;val d=n.d
         if(w.optInt("reps")==0)w.put("first",now)
         w.put("s",s).put("dif",d).put("last",now).put("reps",w.optInt("reps")+1)
-        if(g==1)w.put("lapses",w.optInt("lapses")+1)
+        if(g==1){w.put("lapses",w.optInt("lapses")+1);if(w.optInt("lapses")>=6)w.put("leech",true)}
         // a step up for a right answer (the last step only once the word holds for three weeks), a step down for a wrong one
         val st=stage(w);w.put("st",if(g>1)(st+1).coerceAtMost(if(s>=21)KNOWN else KNOWN-1) else (st-1).coerceAtLeast(1))
         w.put("due",if(g>1)now+max(1L,s.roundToLong())*DAY else now+10*60_000L)
@@ -124,10 +133,10 @@ internal object Words {
     }
 
     /** Today's lesson: the words due now and a few new ones, the new ones spread among the others. */
-    fun lesson(a:MainActivity,now:Long=System.currentTimeMillis()):List<JSONObject>{val words=all(a)
+    fun lesson(a:MainActivity,now:Long=System.currentTimeMillis(),extra:Boolean=false):List<JSONObject>{val words=all(a)
         val due=words.filter{it.optInt("reps")>0&&it.optLong("due")<=now}.sortedBy{it.optLong("due")}
         val today=java.time.LocalDate.now().atStartOfDay(java.time.ZoneId.systemDefault()).toInstant().toEpochMilli()
-        val left=(NEW_PER_DAY-words.count{it.optLong("first")>=today}).coerceAtLeast(0)
+        val left=if(extra)EXTRA else (newPerDay(a)-words.count{it.optLong("first")>=today}).coerceAtLeast(0)
         val fresh=words.filter{it.optInt("reps")==0}.sortedBy{it.optLong("added")}.take(left)
         val out=ArrayList<JSONObject>();val q=ArrayDeque(fresh);due.forEachIndexed{i,w->out+=w;if(i%3==2)q.removeFirstOrNull()?.let{out+=it}};out+=q;return out}
 
@@ -241,7 +250,8 @@ fun MainActivity.wordsPage(){
     card.addView(TextView(this).apply{val sb=SpannableStringBuilder(if(today>0)"$today" else "Всё повторено")
         if(today>0){val st=sb.length;sb.append(" на сегодня");sb.setSpan(android.text.style.AbsoluteSizeSpan(Type.TEXT.toInt(),true),st,sb.length,0);sb.setSpan(android.text.style.ForegroundColorSpan(muted),st,sb.length,0);sb.setSpan(TypefaceSpanCompat(PolkaFonts.sans(400)),st,sb.length,0)}
         text=sb;textSize=if(today>0)Type.LARGE else Type.TITLE;setTextColor(fg);typeface=PolkaFonts.serif(this@wordsPage,true);includeFontPadding=false},LinearLayout.LayoutParams(0,-2,1f))
-    if(today>0)card.addView(text("Начать",Type.TEXT,bg,true).apply{gravity=Gravity.CENTER;setPadding(d(24),0,d(24),0);background=shape(fg,Radius.R24);isClickable=true;press(this);setOnClickListener{WordLesson(this@wordsPage).start()}},LinearLayout.LayoutParams(-2,d(48)))
+    val more=today==0&&Words.waiting(this)>0
+    if(today>0||more)card.addView(text(if(more)"Ещё слова" else "Начать",Type.TEXT,bg,true).apply{gravity=Gravity.CENTER;setPadding(d(24),0,d(24),0);background=shape(fg,Radius.R24);isClickable=true;press(this);setOnClickListener{WordLesson(this@wordsPage,more).start()}},LinearLayout.LayoutParams(-2,d(48)))
     card.minimumHeight=d(76);page.addView(card,LinearLayout.LayoutParams(-1,-2));space(page,10)
     val learning=words.filterNot{Words.known(it)}.sortedByDescending{it.optLong("added")};val known=words.filter{Words.known(it)}.sortedByDescending{it.optLong("added")}
     val all=learning+known
@@ -251,7 +261,7 @@ fun MainActivity.wordsPage(){
 private fun MainActivity.wordRow(w:JSONObject,rule:Boolean):View{
     val row=column().apply{setPadding(d(4),d(13),d(4),d(13));isClickable=true;press(this);if(Words.known(w))alpha=.5f
         contentDescription=w.str("w")+", "+Words.meaning(w);setOnClickListener{openWord(w)}}
-    row.addView(TextView(this).apply{text=w.str("w");textSize=Type.H2;setTextColor(fg);typeface=PolkaFonts.literata(this@wordRow,true)})
+    row.addView(TextView(this).apply{text=if(w.optBoolean("leech")&&!Words.known(w))SpannableStringBuilder(w.str("w")).apply{val st=length;append("  трудное");setSpan(android.text.style.AbsoluteSizeSpan(Type.SECONDARY.toInt(),true),st,length,0);setSpan(android.text.style.ForegroundColorSpan(muted),st,length,0)} else w.str("w");textSize=Type.H2;setTextColor(fg);typeface=PolkaFonts.literata(this@wordRow,true)})
     Words.meaning(w).takeIf{it.isNotBlank()}?.let{row.addView(TextView(this).apply{text=it;textSize=Type.TEXT;setTextColor(muted);typeface=PolkaFonts.literata(this@wordRow);maxLines=1;ellipsize=android.text.TextUtils.TruncateAt.END},LinearLayout.LayoutParams(-1,-2).apply{topMargin=d(2)})}
     // removing is a long press and asks first: one tap must never lose a word
     row.isLongClickable=true;row.setOnLongClickListener{row.haptic(this,Haptic.LONG)
@@ -292,17 +302,24 @@ internal fun MainActivity.openWord(w:JSONObject){wordPage?.let{return}
 internal fun MainActivity.closeWord(){val page=wordPage?:return;wordPage=null;Depth(this,page).leave{root.removeView(page)}}
 
 /**
- * A lesson (approved): one exercise at a time under a thin progress line. The step decides the exercise: pick the
- * meaning, pick the word, write the word into the sentence. A right answer goes on by itself; a wrong one shows the
- * right answer and waits for «Дальше», and the word comes once more at the end.
+ * A lesson: one exercise at a time under a thin progress line.
+ *  - A new word is shown whole first (the word, how it sounds, its meaning, a sentence), then asked twice in the same
+ *    lesson: pick its meaning, then write it. Only when it has been recalled does it go to the schedule.
+ *  - A word that comes back is recalled: «Показать ответ» and an honest grade (Снова, Трудно, Хорошо, Легко) with the
+ *    day it would return, or, from the third step, written into the sentence.
+ *  Every exercise has «Не помню» (a guess spoils the schedule); writing has a hint and forgives one wrong letter.
+ *  A word got wrong comes back a few cards later, not at the end.
  */
-internal class WordLesson(private val a:MainActivity){
+internal class WordLesson(private val a:MainActivity,private val extra:Boolean=false){
+    private enum class Kind{TEACH,STEP1,STEP2,REVIEW}
+    private class Card(val w:JSONObject,val kind:Kind)
+    private val errors=HashMap<String,Int>();private var hinted=false
     /** A sample of the dictionary per language, taken once for the lesson: the wrong choices come from it. */
     private val pools=HashMap<String,List<Triple<String,String,String>>>()
-    private val queue=ArrayDeque<JSONObject>();private val tried=HashSet<String>();private val misses=HashMap<String,Int>()
+    private val queue=ArrayDeque<Card>();private val tried=HashSet<String>();private val misses=HashMap<String,Int>()
     private val learned=HashSet<String>();private var total=0;private var done=0
     private var dialog:android.app.Dialog?=null
-    private lateinit var root:FrameLayout;private lateinit var col:LinearLayout;private lateinit var stage:FrameLayout;private lateinit var bar:Progress;private lateinit var next:TextView
+    private lateinit var root:FrameLayout;private lateinit var col:LinearLayout;private lateinit var stage:FrameLayout;private lateinit var bar:Progress;private lateinit var next:TextView;private lateinit var grades:LinearLayout
     private var shownAt=0L;private var answered=false
     private val reduced get()=a.reducedMotion
     private val handler=android.os.Handler(android.os.Looper.getMainLooper())
@@ -315,7 +332,7 @@ internal class WordLesson(private val a:MainActivity){
         override fun onDraw(c:Canvas){val r=height/2f;p.color=Ui.alpha(a.fg,0x1a);c.drawRoundRect(0f,0f,width.toFloat(),height.toFloat(),r,r,p);p.color=a.fg;if(v>0f)c.drawRoundRect(0f,0f,max(height.toFloat(),width*v),height.toFloat(),r,r,p)}}
 
     fun start(){
-        queue.clear();queue.addAll(Words.lesson(a));total=queue.size;done=0;if(total==0)return
+        queue.clear();Words.lesson(a,extra=extra).forEach{queue.add(Card(it,if(it.optInt("reps")==0)Kind.TEACH else Kind.REVIEW))};total=queue.size;done=0;if(total==0)return
         val dlg=android.app.Dialog(a,R.style.PolkaSheetTheme);dialog=dlg
         root=FrameLayout(a).apply{setBackgroundColor(a.bg)}
         col=a.column()
@@ -326,6 +343,7 @@ internal class WordLesson(private val a:MainActivity){
         stage=FrameLayout(a);col.addView(stage,LinearLayout.LayoutParams(-1,0,1f))
         next=a.text("Дальше",Type.BODY,a.bg,true).apply{gravity=Gravity.CENTER;background=a.shape(a.fg,Radius.R28);isClickable=true;a.press(this);visibility=View.GONE;setOnClickListener{advance()}}
         col.addView(next,LinearLayout.LayoutParams(-1,a.d(52)).apply{topMargin=a.d(12)})
+        grades=a.line();grades.visibility=View.GONE;col.addView(grades,LinearLayout.LayoutParams(-1,-2).apply{topMargin=a.d(12)})
         root.addView(col,FrameLayout.LayoutParams(-1,-1));dlg.setContentView(root)
         dlg.window?.let{w->w.setBackgroundDrawable(android.graphics.drawable.ColorDrawable(0));w.setLayout(-1,-1);w.setWindowAnimations(0);ReaderWindow.configure(w,false,a.bg)
             w.setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE)
@@ -335,7 +353,7 @@ internal class WordLesson(private val a:MainActivity){
         dlg.show()
         // the lesson rises over the app like a sheet (see MotionSpec)
         if(!reduced){root.translationY=a.resources.displayMetrics.heightPixels.toFloat();root.animate().translationY(0f).setDuration(MotionSpec.SHEET_IN).setInterpolator(MotionSpec.enter).start()}
-        val langs=queue.map{it.str("lang")}.toSet()
+        val langs=queue.map{it.w.str("lang")}.toSet()
         // the first exercise always comes, even when the sample fails
         Thread{langs.forEach{l->pools[l]=try{Dictionary.sample(a,l,900)}catch(_:Throwable){emptyList()}};root.post{if(dialog!=null)ask(true)}}.start()
     }
@@ -344,87 +362,172 @@ internal class WordLesson(private val a:MainActivity){
         if(reduced)end() else root.animate().translationY(root.height.toFloat()).setDuration(MotionSpec.SHEET_OUT).setInterpolator(MotionSpec.exit).withEndAction{end()}.start()}
     private fun hideKeyboard(){(a.getSystemService(Context.INPUT_METHOD_SERVICE) as android.view.inputmethod.InputMethodManager).hideSoftInputFromWindow(root.windowToken,0)}
 
-    /** The exercise for the word on top, by its step. */
+    private fun put(card:Card,at:Int){queue.add(at.coerceAtMost(queue.size),card)}
+
+    /** The exercise for the card on top. */
     private fun ask(first:Boolean){
-        val w=queue.firstOrNull();if(w==null){finish();return}
-        bar.set(done.toFloat()/total);answered=false;next.visibility=View.GONE
-        val st=Words.stage(w)
-        val kind=when{st<=1->"meaning";st==2->"word";else->"write"}
-        val choices=if(kind=="write")emptyList() else Words.choices(a,w,kind=="word",pools[w.str("lang")]?:emptyList())
-        val view=if(kind=="write"||choices.size<2)write(w) else choose(w,kind=="word",choices)
+        val card=queue.firstOrNull();if(card==null){finish();return}
+        val w=card.w
+        bar.set(done.toFloat()/total);answered=false;hinted=false;next.visibility=View.GONE;grades.visibility=View.GONE
+        val view=when(card.kind){
+            Kind.TEACH->teach(card)
+            Kind.STEP1->{val c=Words.choices(a,w,false,pools[w.str("lang")]?:emptyList());if(c.size>=2)choose(card,c) else recall(card)}
+            Kind.STEP2->if(Words.isName(w))recall(card) else write(card)
+            Kind.REVIEW->if(Words.stage(w)>=3&&!Words.isName(w))write(card) else recall(card)}
         val old=if(stage.childCount>0)stage.getChildAt(0) else null
         stage.addView(view,FrameLayout.LayoutParams(-1,-1))
         if(old!=null){if(reduced)stage.removeView(old) else old.animate().alpha(0f).translationX(-a.d(MotionSpec.TAB_SHIFT).toFloat()).setDuration(MotionSpec.TAB_OUT).setInterpolator(MotionSpec.exit).withEndAction{stage.removeView(old)}.start()}
         if(!reduced&&!first){view.alpha=0f;view.translationX=a.d(MotionSpec.TAB_SHIFT).toFloat();view.animate().alpha(1f).translationX(0f).setStartDelay(MotionSpec.TAB_IN_DELAY).setDuration(MotionSpec.TAB_IN).setInterpolator(MotionSpec.enter).start()}
         shownAt=android.os.SystemClock.uptimeMillis()
     }
-    private fun sentenceOf(w:JSONObject):String?{val m=Words.meetings(w);return if(m.isEmpty())null else m[(w.optInt("reps")+done)%m.size].first}
+    /** The sentences the word was met in take turns: another one for each exercise. */
+    private fun sentenceOf(card:Card):String?{val m=Words.meetings(card.w);return if(m.isEmpty())null else m[(card.w.optInt("reps")+done+card.kind.ordinal+(errors[card.w.str("id")]?:0))%m.size].first}
+    private fun center(c:LinearLayout,v:View,top:Int,side:Int=6)=c.addView(v,LinearLayout.LayoutParams(-1,-2).apply{topMargin=a.d(top);leftMargin=a.d(side);rightMargin=a.d(side)})
+    private fun wordTitle(w:JSONObject)=TextView(a).apply{text=w.str("w");textSize=Type.NUMBER;setTextColor(a.fg);typeface=PolkaFonts.literata(a,true);gravity=Gravity.CENTER}
+    private fun speaker(w:JSONObject)=FrameLayout(a).apply{isClickable=true;contentDescription="Произнести";a.press(this);setOnClickListener{Words.speak(a,w.str("w"),w.str("lang"))}
+        background=GradientDrawableCompat.box(a,Ui.alpha(a.fg,0x12),Ui.alpha(a.fg,0x00),24);addView(LineIcon(a,"speaker",a.fg).apply{size=20f},FrameLayout.LayoutParams(a.d(22),a.d(22),Gravity.CENTER))}
+    private fun scroll(c:View)=ScrollView(a).apply{isVerticalScrollBarEnabled=false;addView(c)}
+    private fun interval(d:Double)=when{d<1.0->"10 мин";d<30->"${d.roundToInt()} ${daysWordRu(d.roundToInt())}";d<365->"${(d/30).roundToInt()} мес.";else->"${(d/365).roundToInt()} г."}
 
-    /** Pick the meaning of the word (or, a step on, the word for the meaning). */
-    private fun choose(w:JSONObject,words:Boolean,others:List<String>):View{
-        val c=a.column().apply{gravity=Gravity.CENTER_HORIZONTAL;setPadding(0,a.d(36),0,0)}
-        if(!words){c.addView(TextView(a).apply{text=w.str("w");textSize=Type.NUMBER;setTextColor(a.fg);typeface=PolkaFonts.literata(a,true);gravity=Gravity.CENTER},LinearLayout.LayoutParams(-1,-2))
-            sentenceOf(w)?.let{s->c.addView(Words.context(a,w,s,Type.BODY,a.muted,a.fg).apply{gravity=Gravity.CENTER},LinearLayout.LayoutParams(-1,-2).apply{topMargin=a.d(14);leftMargin=a.d(6);rightMargin=a.d(6)})}}
-        else c.addView(TextView(a).apply{text=Words.plain(Words.meaning(w));textSize=Type.H2;setTextColor(a.fg);typeface=PolkaFonts.literata(a);gravity=Gravity.CENTER;cssLeading(1.4f)},LinearLayout.LayoutParams(-1,-2).apply{leftMargin=a.d(6);rightMargin=a.d(6)})
-        val right=if(words)w.str("w") else Words.plain(Words.meaning(w))
+    /** A new word, shown whole before it is asked. */
+    private fun teach(card:Card):View{val w=card.w
+        val c=a.column().apply{gravity=Gravity.CENTER_HORIZONTAL;setPadding(0,a.d(22),0,0)}
+        center(c,a.text("Новое слово",Type.SECONDARY,a.mint,true).apply{gravity=Gravity.CENTER},0)
+        center(c,wordTitle(w),12)
+        listOf(w.str("p"),w.str("i")).filter{it.isNotBlank()}.joinToString("  ").takeIf{it.isNotBlank()}?.let{center(c,a.text(it,Type.TEXT,a.muted).apply{gravity=Gravity.CENTER},8)}
+        c.addView(speaker(w),LinearLayout.LayoutParams(a.d(48),a.d(48)).apply{topMargin=a.d(14);gravity=Gravity.CENTER_HORIZONTAL})
+        center(c,TextView(a).apply{text=Words.meaning(w);textSize=Type.TITLE;setTextColor(a.fg);typeface=PolkaFonts.literata(a);gravity=Gravity.CENTER;cssLeading(1.4f)},24)
+        sentenceOf(card)?.let{s->val box=a.column().apply{background=a.shape(Ui.card(a.light),Radius.R20);setPadding(a.d(16),a.d(14),a.d(16),a.d(14))}
+            box.addView(Words.context(a,w,s,Type.BODY,a.muted,a.fg))
+            Words.meetings(w).firstOrNull{it.first==s}?.third?.takeIf{it.isNotBlank()}?.let{t->box.addView(a.text(t,Type.SECONDARY,a.muted),LinearLayout.LayoutParams(-1,-2).apply{topMargin=a.d(8)})}
+            center(c,box,26,0)}
+        if(w.str("lang")!="ru")Words.speak(a,w.str("w"),w.str("lang"))
+        showNext("Запомнил"){queue.removeFirst();put(Card(w,Kind.STEP1),2);ask(false)}
+        return scroll(c)}
+
+    /** Recall: the word and its sentence, then the answer, then an honest grade. */
+    private fun recall(card:Card):View{val w=card.w
+        val c=a.column().apply{gravity=Gravity.CENTER_HORIZONTAL;setPadding(0,a.d(30),0,0)}
+        center(c,wordTitle(w),0)
+        w.str("p").takeIf{it.isNotBlank()}?.let{center(c,a.text(it,Type.TEXT,a.muted).apply{gravity=Gravity.CENTER},8)}
+        c.addView(speaker(w),LinearLayout.LayoutParams(a.d(48),a.d(48)).apply{topMargin=a.d(12);gravity=Gravity.CENTER_HORIZONTAL})
+        sentenceOf(card)?.let{s->center(c,Words.context(a,w,s,Type.BODY,a.muted,a.fg).apply{gravity=Gravity.CENTER},18)}
+        val ans=TextView(a).apply{text=Words.meaning(w);textSize=Type.TITLE;setTextColor(a.fg);typeface=PolkaFonts.literata(a,true);gravity=Gravity.CENTER;cssLeading(1.4f);visibility=View.GONE}
+        center(c,ans,30)
+        showNext("Показать ответ"){ans.visibility=View.VISIBLE;if(!reduced){ans.alpha=0f;ans.animate().alpha(1f).setDuration(MotionSpec.ASK_IN).start()};next.visibility=View.GONE;showGrades(card)}
+        return scroll(c)}
+    /** Снова, Трудно, Хорошо, Легко, each with the day the word would come back (not for a word still being learned). */
+    private fun showGrades(card:Card){grades.removeAllViews()
+        listOf(1 to "Снова",2 to "Трудно",3 to "Хорошо",4 to "Легко").forEachIndexed{i,(g,label)->
+            val ink=when(g){1->a.rose;2->a.muted;3->a.mint;else->a.fg}
+            val b=a.column().apply{gravity=Gravity.CENTER;background=a.shape(Ui.alpha(ink,0x24),Radius.R20);setPadding(0,a.d(10),0,a.d(10));isClickable=true;a.press(this)
+                setOnClickListener{if(!answered){answered=true;result(card,g);handler.postDelayed({advance()},250)}}}
+            b.addView(a.text(label,Type.TEXT,ink,true))
+            if(card.kind==Kind.REVIEW)b.addView(a.text(interval(Words.preview(card.w,g)),Type.CAPTION,a.muted))
+            grades.addView(b,LinearLayout.LayoutParams(0,-2,1f).apply{if(i>0)marginStart=a.d(8)})}
+        grades.visibility=View.VISIBLE;if(!reduced){grades.alpha=0f;grades.animate().alpha(1f).setDuration(MotionSpec.ASK_IN).setInterpolator(MotionSpec.enter).start()}}
+
+    /** Pick the meaning of the word; «Не помню» is an honest way out. */
+    private fun choose(card:Card,others:List<String>):View{val w=card.w
+        val c=a.column().apply{gravity=Gravity.CENTER_HORIZONTAL;setPadding(0,a.d(30),0,0)}
+        center(c,wordTitle(w),0)
+        sentenceOf(card)?.let{s->center(c,Words.context(a,w,s,Type.BODY,a.muted,a.fg).apply{gravity=Gravity.CENTER},14)}
+        val right=Words.plain(Words.meaning(w))
         val options=(others+right).shuffled()
         val list=a.column();val rows=ArrayList<TextView>()
-        options.forEach{o->val t=TextView(a).apply{text=o;tag=o;textSize=if(words)Type.H2 else Type.BODY;setTextColor(a.fg);typeface=PolkaFonts.literata(a,words);maxLines=3;ellipsize=android.text.TextUtils.TruncateAt.END
+        options.forEach{o->val t=TextView(a).apply{text=o;tag=o;textSize=Type.BODY;setTextColor(a.fg);typeface=PolkaFonts.literata(a);maxLines=3;ellipsize=android.text.TextUtils.TruncateAt.END
             setPadding(a.d(16),a.d(15),a.d(16),a.d(15));background=a.shape(Ui.card(a.light),Radius.R20);isClickable=true;a.press(this)
-            setOnClickListener{pick(w,o==right,this,rows.first{r->r.tag==right})}}
+            setOnClickListener{pick(card,o==right,this,rows.first{r->r.tag==right})}}
             rows+=t;list.addView(t,LinearLayout.LayoutParams(-1,-2).apply{if(list.childCount>0)topMargin=a.d(10)})}
-        c.addView(list,LinearLayout.LayoutParams(-1,-2).apply{topMargin=a.d(36)})
-        return ScrollView(a).apply{isVerticalScrollBarEnabled=false;addView(c)}
-    }
+        c.addView(list,LinearLayout.LayoutParams(-1,-2).apply{topMargin=a.d(30)})
+        c.addView(a.text("Не помню",Type.TEXT,a.muted,true).apply{gravity=Gravity.CENTER;setPadding(a.d(20),a.d(14),a.d(20),a.d(14));isClickable=true;a.press(this)
+            setOnClickListener{if(answered)return@setOnClickListener;answered=true;val r=rows.first{x->x.tag==right};paint(r,a.mint);dim(r);result(card,1);showNext()}},LinearLayout.LayoutParams(-2,-2).apply{topMargin=a.d(8);gravity=Gravity.CENTER_HORIZONTAL})
+        return scroll(c)}
     private fun paint(v:TextView,ink:Int){v.background=GradientDrawableCompat.box(a,Ui.alpha(ink,0x29),ink,18)}
-    private fun pick(w:JSONObject,ok:Boolean,chosen:TextView,right:TextView){if(answered)return;answered=true
+    private fun dim(except:View){(except.parent as ViewGroup).let{p->for(i in 0 until p.childCount){val r=p.getChildAt(i);if(r!==except)r.alpha=.4f}}}
+    private fun pick(card:Card,ok:Boolean,chosen:TextView,right:TextView){if(answered)return;answered=true
         val secs=(android.os.SystemClock.uptimeMillis()-shownAt)/1000.0
-        if(ok){paint(chosen,a.mint);result(w,if(secs<6)3 else 2);handler.postDelayed({advance()},650)}
-        else{paint(chosen,a.rose);paint(right,a.mint);(right.parent as ViewGroup).let{p->for(i in 0 until p.childCount){val r=p.getChildAt(i);if(r!==chosen&&r!==right)r.alpha=.4f}};result(w,1);showNext()}}
+        if(ok){paint(chosen,a.mint);result(card,if(secs<6)3 else 2);handler.postDelayed({advance()},650)}
+        else{paint(chosen,a.rose);paint(right,a.mint);(right.parent as ViewGroup).let{p->for(i in 0 until p.childCount){val r=p.getChildAt(i);if(r!==chosen&&r!==right)r.alpha=.4f}};result(card,1);showNext()}}
 
-    /** Write the word into the sentence it was met in (its meaning under it). */
-    private fun write(w:JSONObject):View{
-        val c=a.column().apply{gravity=Gravity.CENTER_HORIZONTAL;setPadding(0,a.d(36),0,0)}
-        val s=sentenceOf(w);val r=s?.let{Words.spot(w,it)}
-        if(s!=null&&r!=null){val sb=SpannableStringBuilder(s.substring(0,r.first)).append(" ".repeat((r.last-r.first+1).coerceIn(5,12))).append(s.substring(r.last+1))
+    /** Write the word into the sentence it was met in (its meaning under it): a hint on request, one wrong letter forgiven. */
+    private fun write(card:Card):View{val w=card.w
+        val c=a.column().apply{gravity=Gravity.CENTER_HORIZONTAL;setPadding(0,a.d(30),0,0)}
+        val s=sentenceOf(card);val r=s?.let{Words.spot(w,it)}
+        val inSentence=if(s!=null&&r!=null)s.substring(r.first,r.last+1) else w.str("w")
+        if(s!=null&&r!=null){val sb=SpannableStringBuilder(s.substring(0,r.first)).append(" ".repeat((r.last-r.first+1).coerceIn(5,12))).append(s.substring(r.last+1))
             val st=r.first;val en=st+(r.last-r.first+1).coerceIn(5,12);sb.setSpan(android.text.style.UnderlineSpan(),st,en,0)
             c.addView(TextView(a).apply{text=sb;textSize=Type.H2;setTextColor(a.fg);typeface=PolkaFonts.literata(a);gravity=Gravity.CENTER;cssLeading(1.6f)},LinearLayout.LayoutParams(-1,-2))}
-        c.addView(TextView(a).apply{text=Words.meaning(w);textSize=if(s!=null&&r!=null)Type.TEXT else Type.H2;setTextColor(if(s!=null&&r!=null)a.muted else a.fg);typeface=PolkaFonts.literata(a,false,s!=null&&r!=null);gravity=Gravity.CENTER;cssLeading(1.4f)},LinearLayout.LayoutParams(-1,-2).apply{topMargin=a.d(12)})
+        val inline=s!=null&&r!=null
+        c.addView(TextView(a).apply{text=Words.meaning(w);textSize=if(inline)Type.TEXT else Type.H2;setTextColor(if(inline)a.muted else a.fg);typeface=PolkaFonts.literata(a,false,inline);gravity=Gravity.CENTER;cssLeading(1.4f)},LinearLayout.LayoutParams(-1,-2).apply{topMargin=a.d(if(inline)14 else 0)})
         val field=EditText(a).apply{textSize=Type.H2;setTextColor(a.fg);typeface=PolkaFonts.literata(a);gravity=Gravity.CENTER;background=a.shape(Ui.card(a.light),Radius.R20)
             setPadding(a.d(16),0,a.d(16),0);isSingleLine=true;imeOptions=android.view.inputmethod.EditorInfo.IME_ACTION_DONE or android.view.inputmethod.EditorInfo.IME_FLAG_NO_EXTRACT_UI
             inputType=android.text.InputType.TYPE_CLASS_TEXT or android.text.InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS or android.text.InputType.TYPE_TEXT_VARIATION_VISIBLE_PASSWORD
-            setOnEditorActionListener{v,_,_->check(w,v as EditText,if(s!=null&&r!=null)s.substring(r.first,r.last+1) else w.str("w"));true}}
-        c.addView(field,LinearLayout.LayoutParams(-1,a.d(56)).apply{topMargin=a.d(30)})
-        val answer=TextView(a).apply{textSize=Type.TITLE;setTextColor(a.mint);typeface=PolkaFonts.literata(a,true);gravity=Gravity.CENTER;visibility=View.GONE;tag="answer"}
+            setOnEditorActionListener{v,_,_->check(card,v as EditText,inSentence);true}}
+        c.addView(field,LinearLayout.LayoutParams(-1,a.d(56)).apply{topMargin=a.d(28)})
+        val answer=TextView(a).apply{textSize=Type.TITLE;setTextColor(a.muted);typeface=PolkaFonts.literata(a,true);gravity=Gravity.CENTER;visibility=View.GONE;tag="answer"}
         c.addView(answer,LinearLayout.LayoutParams(-1,-2).apply{topMargin=a.d(14)})
+        var shown=0
+        val tools=a.line().apply{gravity=Gravity.CENTER}
+        tools.addView(a.text("Подсказка",Type.TEXT,a.muted,true).apply{setPadding(a.d(20),a.d(14),a.d(20),a.d(14));isClickable=true;a.press(this)
+            setOnClickListener{if(answered)return@setOnClickListener;hinted=true;shown=(shown+1).coerceAtMost(inSentence.length-1)
+                answer.setTextColor(a.muted);answer.text=inSentence.mapIndexed{i,ch->if(i<shown||!ch.isLetter())ch else '_'}.joinToString(" ");answer.visibility=View.VISIBLE}})
+        tools.addView(a.text("Не помню",Type.TEXT,a.muted,true).apply{setPadding(a.d(20),a.d(14),a.d(20),a.d(14));isClickable=true;a.press(this)
+            setOnClickListener{if(answered)return@setOnClickListener;answered=true;field.isEnabled=false;field.background=GradientDrawableCompat.box(a,Ui.alpha(a.rose,0x29),a.rose,18)
+                answer.setTextColor(a.mint);answer.text=inSentence;answer.visibility=View.VISIBLE;result(card,1);hideKeyboard();showNext()}})
+        c.addView(tools,LinearLayout.LayoutParams(-2,-2).apply{gravity=Gravity.CENTER_HORIZONTAL})
         field.post{field.requestFocus();(a.getSystemService(Context.INPUT_METHOD_SERVICE) as android.view.inputmethod.InputMethodManager).showSoftInput(field,0)}
-        return ScrollView(a).apply{isVerticalScrollBarEnabled=false;addView(c)}
-    }
-    private fun check(w:JSONObject,field:EditText,inSentence:String){if(answered)return
-        val typed=Dictionary.key(field.text.toString());if(typed.isBlank())return;answered=true
+        showNext("Проверить"){check(card,field,inSentence)}
+        return scroll(c)}
+    private fun distance(x:String,y:String):Int{if(x==y)return 0;var prev=IntArray(y.length+1){it}
+        for(i in 1..x.length){val cur=IntArray(y.length+1);cur[0]=i
+            for(j in 1..y.length)cur[j]=minOf(prev[j]+1,cur[j-1]+1,prev[j-1]+if(x[i-1]==y[j-1])0 else 1)
+            prev=cur}
+        return prev[y.length]}
+    private fun check(card:Card,field:EditText,inSentence:String){if(answered)return;val w=card.w
+        val typed=Dictionary.key(field.text.toString());if(typed.isBlank())return
         val forms=(w.optJSONArray("forms")?.let{f->(0 until f.length()).map{f.getString(it)}}?:emptyList()).toSet()+w.str("k")+Dictionary.key(inSentence)
         val secs=(android.os.SystemClock.uptimeMillis()-shownAt)/1000.0
-        field.isEnabled=false
-        if(typed in forms){field.background=GradientDrawableCompat.box(a,Ui.alpha(a.mint,0x29),a.mint,18);result(w,if(secs<8)4 else if(secs<20)3 else 2);handler.postDelayed({hideKeyboard();advance()},700)}
-        else{field.background=GradientDrawableCompat.box(a,Ui.alpha(a.rose,0x29),a.rose,18)
-            (field.parent as ViewGroup).findViewWithTag<TextView>("answer")?.let{it.text=inSentence;it.visibility=View.VISIBLE}
-            result(w,1);hideKeyboard();showNext()}}
+        val answer=(field.parent as ViewGroup).findViewWithTag<TextView>("answer")
+        answered=true;field.isEnabled=false
+        when{
+            typed in forms->{field.background=GradientDrawableCompat.box(a,Ui.alpha(a.mint,0x29),a.mint,18)
+                result(card,if(hinted)2 else if(secs<8)4 else if(secs<20)3 else 2);handler.postDelayed({hideKeyboard();advance()},700)}
+            inSentence.length>=5&&forms.any{distance(typed,it)==1}->{field.background=GradientDrawableCompat.box(a,Ui.alpha(a.mint,0x29),a.mint,18)
+                answer?.let{it.setTextColor(a.mint);it.text=inSentence;it.visibility=View.VISIBLE}
+                result(card,2);hideKeyboard();showNext()}
+            else->{field.background=GradientDrawableCompat.box(a,Ui.alpha(a.rose,0x29),a.rose,18)
+                answer?.let{it.setTextColor(a.mint);it.text=inSentence;it.visibility=View.VISIBLE}
+                result(card,1);hideKeyboard();showNext()}}}
 
-    /** Grades the first try of a word in this lesson; a word got wrong comes once more at the end (twice at most). */
-    private fun result(w:JSONObject,g:Int){val id=w.str("id")
-        if(tried.add(id)){Words.grade(a,w,g);if(Words.known(w))learned+=id}
-        queue.removeFirst()
-        if(g==1){val n=(misses[id]?:0)+1;misses[id]=n;if(n<=2)queue.addLast(w) else done++} else done++}
-    private fun showNext(){next.visibility=View.VISIBLE;if(!reduced){next.alpha=0f;next.animate().alpha(1f).setDuration(MotionSpec.ASK_IN).setInterpolator(MotionSpec.enter).start()}}
+    /**
+     * What an answer does. A word being learned goes through two exercises in the lesson (the meaning, then writing)
+     * and only then to the schedule, graded by how it went; a word that came back is graded by its first answer.
+     * A wrong answer brings the card back a few cards later (a word being learned: until it is recalled, three times at most).
+     */
+    private fun result(card:Card,g:Int){val w=card.w;val id=w.str("id");queue.removeFirst()
+        when(card.kind){
+            Kind.TEACH->{}
+            Kind.STEP1->if(g>1)put(Card(w,Kind.STEP2),4) else{errors[id]=(errors[id]?:0)+1;put(Card(w,Kind.STEP1),3)}
+            Kind.STEP2->{val e=errors[id]?:0
+                if(g>1||e>=2){Words.grade(a,w,if(g==1)1 else if(e==0&&g>=3)3 else if(e<=1)2 else 1);done++}
+                else{errors[id]=e+1;put(Card(w,Kind.STEP2),3)}}
+            Kind.REVIEW->{if(tried.add(id)){Words.grade(a,w,g);if(Words.known(w))learned+=id}
+                if(g==1){val n=(misses[id]?:0)+1;misses[id]=n;if(n<=2)put(Card(w,Kind.REVIEW),3) else done++} else done++}}}
+    private fun showNext(label:String="Дальше",action:()->Unit={advance()}){next.text=label;next.setOnClickListener{action()};next.visibility=View.VISIBLE
+        if(!reduced){next.alpha=0f;next.animate().alpha(1f).setDuration(MotionSpec.ASK_IN).setInterpolator(MotionSpec.enter).start()}}
     private fun advance(){if(dialog==null)return;ask(false)}
     private fun finish(){
-        bar.set(1f);next.visibility=View.GONE;hideKeyboard()
+        bar.set(1f);next.visibility=View.GONE;grades.visibility=View.GONE;hideKeyboard()
         val box=a.column().apply{gravity=Gravity.CENTER}
         box.addView(a.text("Готово",Type.LARGE,a.fg,true,serif=true).apply{gravity=Gravity.CENTER})
         val n=total;val unit=if(n%100 in 11..14)"слов" else when(n%10){1->"слово";2,3,4->"слова";else->"слов"}
         val k=learned.size
         box.addView(a.text("$n $unit"+if(k>0)", $k из них теперь знаешь" else "",Type.BODY,a.muted).apply{gravity=Gravity.CENTER},LinearLayout.LayoutParams(-2,-2).apply{topMargin=a.d(10);gravity=Gravity.CENTER_HORIZONTAL})
         stage.removeAllViews();stage.addView(box,FrameLayout.LayoutParams(-1,-1))
+        grades.removeAllViews()
+        if(Words.waiting(a)>0){grades.addView(a.text("Ещё слова",Type.BODY,a.fg,true).apply{gravity=Gravity.CENTER;background=a.shape(Ui.alpha(a.fg,0x14),Radius.R28);isClickable=true;a.press(this)
+            setOnClickListener{close();a.window.decorView.postDelayed({WordLesson(a,true).start()},MotionSpec.SHEET_OUT+60)}},LinearLayout.LayoutParams(-1,a.d(52)));grades.visibility=View.VISIBLE}
         next.text="Закрыть";next.setOnClickListener{close()};next.visibility=View.VISIBLE
     }
 }

@@ -86,6 +86,11 @@ internal fun MainActivity.openSettingsPage(animate:Boolean){
     fun showFolder(){var n:String?=null;work({n=WatchedFolder.name(this)}){folder.third?.text=if(WatchedFolder.tree(this)==null)"Не выбрана" else n?:"Выбрана"}}
     showFolder();WatchedFolder.changed={showFolder()}
     card(listOf(folder.first))
+    // words
+    caption("Слова")
+    var perDay:TextView?=null
+    val newWords=row("Новых слов в день",value="${Words.newPerDay(this)}",chevron=false){val n=when(Words.newPerDay(this)){5->10;10->15;15->20;else->5};prefs.put("wordsNew",n);savePreferences();perDay?.text="$n"}
+    perDay=newWords.third;card(listOf(newWords.first))
     // behaviour
     caption("Поведение")
     fun sw(title:String,on:Boolean,change:(Boolean)->Unit)=LayoutToggle(this,title,on,plain=true,change=change)
