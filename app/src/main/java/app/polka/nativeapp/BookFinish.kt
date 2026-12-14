@@ -5,7 +5,6 @@ import android.graphics.*
 import android.view.*
 import android.widget.*
 import androidx.core.view.ViewCompat
-import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
 import org.json.JSONObject
 import java.time.Instant
