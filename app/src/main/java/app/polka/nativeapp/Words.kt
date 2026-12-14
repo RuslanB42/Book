@@ -50,6 +50,11 @@ internal object Words {
     private const val DAY=86_400_000L
     private const val DECAY=-0.5
     private const val FACTOR=19.0/81.0
+    /** The share of words to be remembered when they come back: 95% (the FSRS default is 90%), so the words come back about twice as often. */
+    private const val RETENTION=0.95
+    private val GAP=(RETENTION.pow(1/DECAY)-1)/FACTOR
+    /** Whole days until the next review of a word with stability [s]: never none, never more than half a year. */
+    private fun days(s:Double)=(s*GAP).roundToLong().coerceIn(1L,180L)
     /** FSRS-4.5 default weights. */
     private val W=doubleArrayOf(0.4872,1.4003,3.7145,13.8206,5.1618,1.2298,0.8975,0.031,1.6474,0.1367,1.0461,2.1072,0.0793,0.3246,1.587,0.2272,2.8755)
     /** New words a day, so a lesson never drowns in them (from «Слова» in settings, 10 by default). */
@@ -119,7 +124,7 @@ internal object Words {
               else min(s0,W[11]*d0.pow(-W[12])*((s0+1).pow(W[13])-1)*exp(W[14]*(1-r)))
         return Step(s,d)}
     /** In how many days the word would come back after answer [g] (a wrong one: in ten minutes). */
-    fun preview(w:JSONObject,g:Int,now:Long=System.currentTimeMillis()):Double=if(g==1)10.0/1440 else max(1L,step(w,g,now).s.roundToLong()).toDouble()
+    fun preview(w:JSONObject,g:Int,now:Long=System.currentTimeMillis()):Double=if(g==1)10.0/1440 else days(step(w,g,now).s).toDouble()
     /** One answer, graded: 1 wrong, 2 right but hard (slow, a hint, a typo), 3 right, 4 right at once. */
     fun grade(a:MainActivity,w:JSONObject,g:Int,now:Long=System.currentTimeMillis()){
         val n=step(w,g,now);val s=n.s;val d=n.d
@@ -128,7 +133,7 @@ internal object Words {
         if(g==1){w.put("lapses",w.optInt("lapses")+1);if(w.optInt("lapses")>=6)w.put("leech",true)}
         // a step up for a right answer (the last step only once the word holds for three weeks), a step down for a wrong one
         val st=stage(w);w.put("st",if(g>1)(st+1).coerceAtMost(if(s>=21)KNOWN else KNOWN-1) else (st-1).coerceAtLeast(1))
-        w.put("due",if(g>1)now+max(1L,s.roundToLong())*DAY else now+10*60_000L)
+        w.put("due",if(g>1)now+days(s)*DAY else now+10*60_000L)
         a.savePreferences()
     }
 
