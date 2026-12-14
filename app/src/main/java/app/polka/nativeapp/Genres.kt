@@ -38,7 +38,7 @@ internal object Genres {
         return guess(g,1,null).firstOrNull()}
 
     /** The genres of a file's own tags (a comic's `Genre`, a shop's subjects) for a book or for a comic. */
-    fun fromTags(raw:List<String>,comic:Boolean):List<String>=raw.flatMap{t->val g=t.trim()
+    fun fromTags(raw:List<String>,comic:Boolean):List<String> = raw.flatMap{t->val g=t.trim()
         when{g.isBlank()->emptyList()
             g.any{it in 'а'..'я'||it in 'А'..'Я'}->listOf(g.replaceFirstChar{it.uppercase()})
             else->guess(g,1,comic)}}.distinct()
