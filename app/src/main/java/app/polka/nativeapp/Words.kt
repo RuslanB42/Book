@@ -399,7 +399,6 @@ internal class WordLesson(private val a:MainActivity,private val extra:Boolean=f
         center(c,TextView(a).apply{text=Words.meaning(w);textSize=Type.TITLE;setTextColor(a.fg);typeface=PolkaFonts.literata(a);gravity=Gravity.CENTER;cssLeading(1.4f)},24)
         sentenceOf(card)?.let{s->val box=a.column().apply{background=a.shape(Ui.card(a.light),Radius.R20);setPadding(a.d(16),a.d(14),a.d(16),a.d(14))}
             box.addView(Words.context(a,w,s,Type.BODY,a.muted,a.fg))
-            Words.meetings(w).firstOrNull{it.first==s}?.third?.takeIf{it.isNotBlank()}?.let{t->box.addView(a.text(t,Type.SECONDARY,a.muted),LinearLayout.LayoutParams(-1,-2).apply{topMargin=a.d(8)})}
             center(c,box,26,0)}
         if(w.str("lang")!="ru")Words.speak(a,w.str("w"),w.str("lang"))
         showNext("Запомнил"){queue.removeFirst();put(Card(w,Kind.STEP1),2);ask(false)}
