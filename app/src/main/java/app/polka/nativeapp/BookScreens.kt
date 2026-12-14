@@ -73,15 +73,53 @@ fun MainActivity.metadataEditor(book:JSONObject) {
         fill()}
     gap()
     val more=card();
-    // the genres as tags: every genre there is (and the library's own), the book's are lit; a tap adds or takes one off
+    // the genres: the book's own first (the ones the app found are marked with a spark), then every genre there is in a list
+    // that folds, then the reader's own; a tap on a tag puts it in or takes it out
+    val comic=isComic(book)
     val raw=book.optJSONArray("genres")?.strings().orEmpty()
     val had=raw.mapNotNull{Genres.name(it)}.distinct()
+    val found=book.optJSONArray("genresAuto")?.strings().orEmpty().toSet()
     val chosen=had.toMutableList()
-    run{val cell=column().apply{setPadding(0,d(10),0,d(14))};cell.addView(text("Жанры",Type.CAPTION,muted))
-        val tags=FlowRow(this,d(8),d(8)){false}
-        val names=(Genres.all+books.flatMap{b->b.optJSONArray("genres")?.strings().orEmpty().mapNotNull{Genres.name(it)}}+had).distinct().sortedWith(compareBy(java.text.Collator.getInstance(java.util.Locale("ru")),{it}))
-        names.forEach{n->tags.addView(ReviewChip(this,n,n in had){chip->if(chip.selectedNow){if(n !in chosen)chosen.add(n)}else chosen.remove(n)})}
-        cell.addView(tags,LinearLayout.LayoutParams(-1,-2).apply{topMargin=d(10)});more.addView(cell)}
+    run{val act=this;val cell=column().apply{setPadding(0,d(10),0,d(14))};cell.addView(text("Жанры",Type.CAPTION,muted))
+        val collator=java.text.Collator.getInstance(java.util.Locale("ru"))
+        val inLibrary=books.filter{isComic(it)==comic}.flatMap{b->b.optJSONArray("genres")?.strings().orEmpty().mapNotNull{Genres.name(it)}}
+        val added=LinkedHashSet<String>()
+        val mine=FlowRow(this,d(8),d(8)){false};val rest=FlowRow(this,d(8),d(8)){false}
+        val body=column()
+        var open=chosen.isEmpty()
+        val arrow=Chevron(this).apply{rotation=if(open)90f else 0f}
+        val fold=line().apply{gravity=Gravity.CENTER_VERTICAL;minimumHeight=d(44);isClickable=true;press(this);contentDescription="Все жанры"}
+        fold.addView(text("Все жанры",Type.TEXT,fg,true),LinearLayout.LayoutParams(0,-2,1f));fold.addView(arrow,LinearLayout.LayoutParams(d(20),d(20)))
+        var rebuild:()->Unit={}
+        // a tap: the tag animates, then moves to the other row
+        fun toggled(n:String,chip:ReviewChip){if(chip.selectedNow){if(n !in chosen)chosen.add(n)}else chosen.remove(n)
+            cell.postDelayed({rebuild()},if(reducedMotion)0L else 220L)}
+        rebuild={mine.removeAllViews();rest.removeAllViews()
+            chosen.forEach{n->mine.addView(ReviewChip(act,n,true){chip->toggled(n,chip)}.apply{mark=n in found})}
+            val own=Genres.custom(act,comic)
+            (Genres.listFor(comic)+own+inLibrary+had+added).distinct().filter{it !in chosen}.sortedWith(compareBy(collator){it}).forEach{n->
+                rest.addView(ReviewChip(act,n,false){chip->toggled(n,chip)}.apply{if(n in own)setOnLongClickListener{Genres.removeCustom(act,comic,n);added.remove(n);haptic(act,Haptic.CONFIRM);rebuild();true}})}
+            mine.visibility=if(chosen.isEmpty())View.GONE else View.VISIBLE}
+        cell.addView(mine,LinearLayout.LayoutParams(-1,-2).apply{topMargin=d(10)})
+        cell.addView(fold,LinearLayout.LayoutParams(-1,-2).apply{topMargin=d(4)})
+        body.visibility=if(open)View.VISIBLE else View.GONE
+        body.addView(rest,LinearLayout.LayoutParams(-1,-2).apply{topMargin=d(6)})
+        // the reader's own genre
+        val typed=EditText(this).apply{typeface=PolkaFonts.sans(400);setHint("Свой жанр");setTextColor(fg);setHintTextColor(Ui.alpha(muted,0x88));textSize=Type.BODY;background=null;setPadding(d(14),d(10),d(8),d(10));isSingleLine=true
+            imeOptions=android.view.inputmethod.EditorInfo.IME_ACTION_DONE;inputType=android.text.InputType.TYPE_CLASS_TEXT or android.text.InputType.TYPE_TEXT_FLAG_CAP_SENTENCES}
+        val addOwn=text("Добавить",Type.TEXT,fg,true).apply{gravity=Gravity.CENTER;setPadding(d(14),0,d(14),0);minHeight=d(40);isClickable=true;press(this)}
+        val ownRow=line().apply{gravity=Gravity.CENTER_VERTICAL;background=shape(Ui.pressed(light),Radius.R20)}
+        ownRow.addView(typed,LinearLayout.LayoutParams(0,-2,1f));ownRow.addView(addOwn)
+        body.addView(ownRow,LinearLayout.LayoutParams(-1,-2).apply{topMargin=d(12)})
+        fun addTyped(){val n=Genres.addCustom(this,comic,typed.text.toString())?:return
+            typed.setText("");if(n !in chosen)chosen.add(n);added.add(n);typed.haptic(act,Haptic.CONFIRM);rebuild()}
+        typed.setOnEditorActionListener{_,_,_->addTyped();true};addOwn.setOnClickListener{addTyped()}
+        cell.addView(body,LinearLayout.LayoutParams(-1,-2))
+        fold.setOnClickListener{open=!open;fold.haptic(act,Haptic.SELECT)
+            arrow.animate().rotation(if(open)90f else 0f).setDuration(if(reducedMotion)0L else Motion.FAST).start()
+            body.visibility=if(open)View.VISIBLE else View.GONE
+            if(open&&!reducedMotion){body.alpha=0f;body.animate().alpha(1f).setDuration(Motion.STANDARD).setInterpolator(MotionSpec.enter).start()}}
+        rebuild();more.addView(cell)}
     divider(more);field(more,"lang","Язык","ru, en…");box.addView(more)
     gap()
     val about=card();field(about,"annotation","Аннотация","О чём эта книга",true);box.addView(about)
@@ -93,6 +131,8 @@ fun MainActivity.metadataEditor(book:JSONObject) {
         val updated=book.copyJson(); fields.forEach { (k,f) -> val v=f.text.toString().trim(); when(k) { "authors" -> updated.put(k,JSONArray(v.split(Regex("[,;]")).map { it.trim() }.filter { it.isNotBlank() })); "seriesNo" -> updated.put(k,v.replace(',','.').toDoubleOrNull() ?: 0.0); else->updated.put(k,v) } }
         // the codes the book came with stay while their genre is still chosen; a new genre is kept by its name
         if(chosen.toSet()!=had.toSet())updated.put("genres",JSONArray(raw.filter{Genres.name(it) in chosen}+chosen.filter{n->raw.none{Genres.name(it)==n}}))
+        // saved by the reader: what the app found is now his, and is not looked for again
+        updated.remove("genresAuto");if(chosen.isEmpty()&&had.isEmpty())updated.put("genreTried",System.currentTimeMillis()) else if(!updated.has("genreTried")||updated.optLong("genreTried")==0L)updated.put("genreTried",System.currentTimeMillis())
         preview.optJSONObject("cover")?.let{ if(it.toString()!=book.optJSONObject("cover")?.toString()) updated.put("cover",it).put("coverChanged",true) }
         updated.put("modifiedAt",System.currentTimeMillis()); saveBook(updated) { sheet?.dismiss() }
     }.apply{elevation=d(16).toFloat();noNativeShadow(this)},LinearLayout.LayoutParams(-1,d(52))) // above the cards (they are raised): their drawn shade must not fall on it

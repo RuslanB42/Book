@@ -74,6 +74,11 @@ internal class FlowRow(c:Context,private val hGap:Int,private val vGap:Int,priva
 /** A quick mark. Choosing it fills it with the text colour; its size never changes, so nothing around it moves. */
 internal class ReviewChip(private val a:MainActivity,val label:String,selected:Boolean,private val toggled:(ReviewChip)->Unit):View(a){
     var selectedNow=selected;private set
+    /** A genre the app found by itself: a small spark before its name. */
+    var mark=false
+        set(v){field=v;requestLayout();invalidate()}
+    private val spark=Path()
+    private val dp=a.resources.displayMetrics.density
     private var p=if(selected)1f else 0f
     private var anim:ValueAnimator?=null
     private val text=TextPaint(Paint.ANTI_ALIAS_FLAG).apply{typeface=PolkaFonts.sans(500);textSize=TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_SP,Type.TEXT,a.resources.displayMetrics)}
@@ -87,7 +92,7 @@ internal class ReviewChip(private val a:MainActivity,val label:String,selected:B
     private val reduced get()=a.reducedMotion
     init{isClickable=true;isFocusable=true;contentDescription=label;setOnClickListener{toggle()};a.press(this)}
     private fun mix(c1:Int,c2:Int,t:Float)=ArgbEvaluator().evaluate(t.coerceIn(0f,1f),c1,c2) as Int
-    override fun onMeasure(ws:Int,hs:Int)=setMeasuredDimension((w+a.d(28)).toInt()+1,a.d(34))
+    override fun onMeasure(ws:Int,hs:Int)=setMeasuredDimension((w+a.d(28)+(if(mark)a.d(13) else 0)).toInt()+1,a.d(34))
     fun toggle(){selectedNow=!selectedNow;toggled(this)
         haptic(a,Haptic.SELECT)
         sendAccessibilityEvent(android.view.accessibility.AccessibilityEvent.TYPE_VIEW_CLICKED)
@@ -99,7 +104,11 @@ internal class ReviewChip(private val a:MainActivity,val label:String,selected:B
         fill.color=mix(restFill,a.fg,p);c.drawRoundRect(rect,r,r,fill)
         if(p<1f){line.color=restLine;line.alpha=(Color.alpha(restLine)*(1f-p)).toInt();rect.inset(line.strokeWidth/2,line.strokeWidth/2);c.drawRoundRect(rect,r,r,line)}
         text.color=mix(a.fg,onText,p)
-        c.drawText(label,(width-w)/2f,h/2-(text.fontMetrics.ascent+text.fontMetrics.descent)/2,text)}
+        val shift=if(mark)(6.5f*dp) else 0f
+        c.drawText(label,(width-w)/2f+shift,h/2-(text.fontMetrics.ascent+text.fontMetrics.descent)/2,text)
+        if(mark){val cx=(width-w)/2f+shift-(8f*dp);val cy=h/2;val o=(4.2f*dp);val i=(1.3f*dp)
+            spark.rewind();for(k in 0 until 8){val ang=Math.PI/4*k-Math.PI/2;val rr=if(k%2==0)o else i;val x=cx+(rr*Math.cos(ang)).toFloat();val y=cy+(rr*Math.sin(ang)).toFloat();if(k==0)spark.moveTo(x,y) else spark.lineTo(x,y)}
+            spark.close();fill.color=text.color;c.drawPath(spark,fill)}}
     override fun onInitializeAccessibilityNodeInfo(info:android.view.accessibility.AccessibilityNodeInfo){super.onInitializeAccessibilityNodeInfo(info);info.className="android.widget.CheckBox";info.isCheckable=true;info.isChecked=selectedNow}
 }
 

@@ -128,22 +128,6 @@ internal class StatsMore(private val data:JSONObject,private val books:List<JSON
         return years.groupingBy{it/10*10}.eachCount().entries.sortedWith(compareByDescending<Map.Entry<Int,Int>>{it.value}.thenByDescending{it.key}).map{it.key to it.value}}
 }
 
-/** Russian names for the FB2 genre codes (and EPUB subjects as they are). */
-internal object Genres {
-    private val exact=mapOf("sf_fantasy" to "Фэнтези","fantasy" to "Фэнтези","sf_horror" to "Ужасы","thriller" to "Триллер","prose_classic" to "Классика","prose_rus_classic" to "Классика",
-        "prose_su_classics" to "Классика","literature_19" to "Классика","literature_20" to "Классика","prose_contemporary" to "Современная проза","prose_counter" to "Современная проза",
-        "prose_history" to "Историческая проза","prose_military" to "Военная проза","poetry" to "Поэзия","dramaturgy" to "Драматургия","nonf_biography" to "Биографии",
-        "nonf_publicism" to "Публицистика","nonfiction" to "Нон-фикшн","religion" to "Религия","reference" to "Справочники","children" to "Детская","humor" to "Юмор")
-    private val prefix=listOf("sf" to "Фантастика","det" to "Детектив","love" to "Любовный роман","adv" to "Приключения","antique" to "Античная литература","sci" to "Научпоп",
-        "humor" to "Юмор","child" to "Детская","psy" to "Психология","comp" to "Компьютеры","home" to "Дом и семья","business" to "Бизнес","nonf" to "Нон-фикшн","prose" to "Проза","romance" to "Любовный роман")
-    /** Every genre to choose from in «Данные книги». */
-    val all:List<String> by lazy{(exact.values+prefix.map{it.second}+listOf("Комиксы","Манга")).distinct()}
-    fun name(raw:String):String?{val g=raw.trim();if(g.isBlank())return null
-        if(g.any{it in 'а'..'я'||it in 'А'..'Я'})return g.replaceFirstChar{it.uppercase()}
-        val key=g.lowercase();exact[key]?.let{return it}
-        return prefix.firstOrNull{key==it.first||key.startsWith(it.first+"_")}?.second}
-}
-
 /** A line chart that is the floor of its card: it runs to both edges, the average is a quiet hairline with its word,
  *  the labels sit inside along the bottom, today's point glows. Holding a finger on it shows the point under it. */
 internal class EdgeLine(private val a:MainActivity,private val ink:Int,private val live:Boolean):View(a){

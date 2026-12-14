@@ -85,7 +85,7 @@ internal fun MainActivity.openSettingsPage(animate:Boolean){
     folder.third?.apply{maxLines=1;ellipsize=android.text.TextUtils.TruncateAt.END;maxWidth=d(180)}
     fun showFolder(){var n:String?=null;work({n=WatchedFolder.name(this)}){folder.third?.text=if(WatchedFolder.tree(this)==null)"Не выбрана" else n?:"Выбрана"}}
     showFolder();WatchedFolder.changed={showFolder()}
-    card(listOf(folder.first))
+    card(listOf(folder.first,LayoutToggle(this,"Искать жанры в интернете",prefs.optBoolean("genresOnline",true),plain=true){on->prefs.put("genresOnline",on);savePreferences()}))
     // words
     caption("Слова")
     var perDay:TextView?=null
