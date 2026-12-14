@@ -252,10 +252,10 @@ class PolkaSheetBuilder(private val a:MainActivity) {
                     if(!closing){motion?.snap(1f)
                         if(typing){entry={if(!closing)motion?.to(0f)};frame.postDelayed({enter()},450)} else motion?.to(0f)}
                 }else moveSheet(0f)
-                var down=0f; var downAt=0L;var grabbed=0f;var pastLine=false
+                var down=0f; var downAt=0L;var grabbed=0f
                 val drag=View.OnTouchListener { _,e -> if(wide || !cancel) return@OnTouchListener false; when(e.actionMasked) {
-                    MotionEvent.ACTION_DOWN -> { down=e.rawY; downAt=e.eventTime;box.animate().cancel();motion?.stop();grabbed=box.translationY;pastLine=false }
-                    MotionEvent.ACTION_MOVE -> {motion?.snap(((grabbed+e.rawY-down)/box.height.coerceAtLeast(1)).coerceIn(0f,1f));val past=grabbed+e.rawY-down>a.d(120);if(past!=pastLine){pastLine=past;box.haptic(a,Haptic.THRESHOLD)}}
+                    MotionEvent.ACTION_DOWN -> { down=e.rawY; downAt=e.eventTime;box.animate().cancel();motion?.stop();grabbed=box.translationY }
+                    MotionEvent.ACTION_MOVE -> {motion?.snap(((grabbed+e.rawY-down)/box.height.coerceAtLeast(1)).coerceIn(0f,1f))}
                     MotionEvent.ACTION_UP,MotionEvent.ACTION_CANCEL -> { val dy=box.translationY; val speed=dy/maxOf(1,e.eventTime-downAt); if(e.actionMasked==MotionEvent.ACTION_UP && (dy>a.d(120) || speed>.6f*a.resources.displayMetrics.density)) dismiss() else {motion?.snap(dy/box.height.coerceAtLeast(1));if(a.reducedMotion)motion?.snap(0f)else motion?.to(0f)} }
                 }; true }
                 head.setOnTouchListener(drag);frame.grip.setOnTouchListener(drag);frame.drag=drag;box.addOnAttachStateChangeListener(object:View.OnAttachStateChangeListener{override fun onViewAttachedToWindow(v:View){};override fun onViewDetachedFromWindow(v:View){motion?.stop()}})

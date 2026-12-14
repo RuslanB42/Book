@@ -152,13 +152,12 @@ internal class BookFinish(private val a:MainActivity,private val book:JSONObject
         dialog.setOnCancelListener{finish(false,false)}
         dialog.window?.let{w->w.setLayout(-1,-1);w.setBackgroundDrawable(android.graphics.drawable.ColorDrawable(Color.TRANSPARENT))
             w.setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE)
-            WindowCompat.setDecorFitsSystemWindows(w,false)
-            // the page runs under the bars (and the camera cutout); its content keeps clear of them by its padding
+            // the same window as the app's sheets: over the whole screen, the bars transparent over the page (or hidden in
+            // the reader); its content keeps clear of them by its padding
+            ReaderWindow.configure(w,a.reader!=null||a.immersiveSheets,a.bg)
+            w.decorView.setPadding(0,0,0,0)
             w.addFlags(WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN)
-            w.attributes=w.attributes.apply{if(android.os.Build.VERSION.SDK_INT>=28)layoutInDisplayCutoutMode=WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES
-                if(android.os.Build.VERSION.SDK_INT>=30){setFitInsetsTypes(0);setFitInsetsSides(0)}}
-            w.statusBarColor=Color.TRANSPARENT;w.navigationBarColor=Color.TRANSPARENT
-            WindowCompat.getInsetsController(w,w.decorView).apply{isAppearanceLightStatusBars=a.light;isAppearanceLightNavigationBars=a.light}}
+            if(android.os.Build.VERSION.SDK_INT>=30)w.attributes=w.attributes.apply{setFitInsetsTypes(0);setFitInsetsSides(0)}}
         // the page keeps clear of the bars and of the keyboard; the line being typed stays above it
         var keyboard=0
         ViewCompat.setOnApplyWindowInsetsListener(root){_,ins->val bars=ins.getInsets(WindowInsetsCompat.Type.systemBars()or WindowInsetsCompat.Type.displayCutout());keyboard=ins.getInsets(WindowInsetsCompat.Type.ime()).bottom
