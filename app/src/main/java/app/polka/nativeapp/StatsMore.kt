@@ -260,20 +260,23 @@ internal class EdgeLine(private val a:MainActivity,private val ink:Int,private v
 }
 
 /** Line icons for «Рекорды»: a bolt (fastest), an hourglass (longest sitting), lines of a page (most pages in a day). */
-/** A record's tile: a rounded square in the record's colour, deeper toward a corner, a white line icon and two small
- *  sparks at its edge. */
+/** A record's tile: a rounded square in the record's colour, deeper toward a corner, with a gloss: a soft light from the
+ *  upper left, a bright thin edge along the top and a little shade at the bottom, and a white line icon. */
 internal class RecordTile(private val a:MainActivity,private val kind:String,private val color:Int):View(a){
-    private val p=Paint(Paint.ANTI_ALIAS_FLAG);private val box=RectF();private val spark=Path()
+    private val p=Paint(Paint.ANTI_ALIAS_FLAG);private val box=RectF();private val edge=RectF()
     init{importantForAccessibility=IMPORTANT_FOR_ACCESSIBILITY_NO}
-    private fun star(cx:Float,cy:Float,r:Float){spark.rewind();val k=r*.28f
-        spark.moveTo(cx,cy-r);spark.quadTo(cx+k,cy-k,cx+r,cy);spark.quadTo(cx+k,cy+k,cx,cy+r);spark.quadTo(cx-k,cy+k,cx-r,cy);spark.quadTo(cx-k,cy-k,cx,cy-r);spark.close()}
     override fun onDraw(c:Canvas){val w=width.toFloat();val h=height.toFloat();val d=a.resources.displayMetrics.density
         box.set(0f,0f,w,h);val r=14f*d
-        val deep=Color.rgb((Color.red(color)*.72f).toInt(),(Color.green(color)*.72f).toInt(),(Color.blue(color)*.72f).toInt())
-        p.shader=LinearGradient(0f,0f,w,h,color,deep,Shader.TileMode.CLAMP);c.drawRoundRect(box,r,r,p);p.shader=null
-        val z=22f*d/24f;c.save();c.translate(w/2f-12f*z,h/2f-12f*z);c.scale(z,z);IosIcons.draw(c,when(kind){"bolt"->"bolt";"hour"->"hourglass";else->"sheet"},Color.WHITE);c.restore()
-        p.style=Paint.Style.FILL;p.color=Color.argb(235,255,255,255);star(w-9f*d,9f*d,4.6f*d);c.drawPath(spark,p)
-        p.color=Color.argb(170,255,255,255);star(w-16.5f*d,6f*d,2.4f*d);c.drawPath(spark,p)}
+        fun shade(k:Float)=Color.rgb((Color.red(color)*k).toInt(),(Color.green(color)*k).toInt(),(Color.blue(color)*k).toInt())
+        p.style=Paint.Style.FILL;p.shader=LinearGradient(0f,0f,w*.7f,h,color,shade(.74f),Shader.TileMode.CLAMP);c.drawRoundRect(box,r,r,p)
+        // the light: a pool in the upper left that fades out before the middle
+        p.shader=RadialGradient(w*.18f,h*.06f,w*.95f,intArrayOf(Color.argb(120,255,255,255),Color.argb(34,255,255,255),Color.argb(0,255,255,255)),floatArrayOf(0f,.45f,1f),Shader.TileMode.CLAMP);c.drawRoundRect(box,r,r,p)
+        // the lower edge takes a little shade, so the tile has a body
+        p.shader=LinearGradient(0f,h*.55f,0f,h,Color.argb(0,0,0,0),Color.argb(46,0,0,0),Shader.TileMode.CLAMP);c.drawRoundRect(box,r,r,p);p.shader=null
+        // a thin bright rim, brightest at the top and gone by the bottom
+        val s=1.1f*d;edge.set(s/2,s/2,w-s/2,h-s/2);p.style=Paint.Style.STROKE;p.strokeWidth=s
+        p.shader=LinearGradient(0f,0f,0f,h,Color.argb(150,255,255,255),Color.argb(0,255,255,255),Shader.TileMode.CLAMP);c.drawRoundRect(edge,r-s/2,r-s/2,p);p.shader=null
+        val z=22f*d/24f;c.save();c.translate(w/2f-12f*z,h/2f-12f*z);c.scale(z,z);IosIcons.draw(c,when(kind){"bolt"->"bolt";"hour"->"hourglass";else->"sheet"},Color.WHITE);c.restore()}
 }
 
 /** The streak's week as one strip of seven segments (approved): lit, kept by a freeze, missed; today's fills up. */

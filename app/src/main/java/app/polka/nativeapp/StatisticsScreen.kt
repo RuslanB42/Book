@@ -387,15 +387,15 @@ internal class StatisticsScreen(private val a:MainActivity,private val data:JSON
         if(fast==null&&sitting==null&&day==null)return
         val box=surface();box.addView(kicker("Рекорды"))
         // a long title takes two lines, never cut in the middle of the first; the quiet line under it says how long it took
-        fun row(lead:View,title:String,value:String,side:String,sub:String=""){space(box,16)
+        fun row(lead:View,title:String,value:String,sub:String=""){space(box,16)
             val r=a.line().apply{gravity=Gravity.CENTER_VERTICAL};r.addView(lead,LinearLayout.LayoutParams(a.d(44),a.d(44)).apply{marginEnd=a.d(14)})
             val t=a.column();t.addView(label(title,Type.SECONDARY));t.addView(a.text(value,Type.H2,a.fg,true,serif=true).apply{maxLines=2;ellipsize=android.text.TextUtils.TruncateAt.END;setPadding(0,a.d(3),0,0)})
             if(sub.isNotBlank())t.addView(label(sub,Type.SECONDARY).apply{setPadding(0,a.d(2),0,0)});r.addView(t,LinearLayout.LayoutParams(0,-2,1f))
-            if(side.isNotBlank())r.addView(label(side,Type.SECONDARY).apply{gravity=Gravity.END},LinearLayout.LayoutParams(-2,-2).apply{marginStart=a.d(10)});box.addView(r)}
+            box.addView(r)}
         fun tileOf(kind:String,c:Int)=RecordTile(a,kind,c)
-        fast?.let{(s,days,ms)->row(tileOf("bolt",orange),"Быстрее всего дочитана серия","«${s.name}» за $days ${daysWordRu(days)}",if(ms>=3_600_000L)"${ms/3_600_000L} ч\nчтения" else "${ms/60000} мин\nчтения")}
-        sitting?.let{(ms,at)->row(tileOf("hour",violet),"Самая долгая сессия",duration(ms),at?.let{dayMonth(it)}?:"")}
-        day?.let{(n,at)->row(tileOf("pages",mint),"Больше всего за день","$n ${issuesWord(n)}",dayMonth(at))}
+        fast?.let{(s,days,ms)->row(tileOf("bolt",orange),"Быстрее всего дочитана серия","«${s.name}»","за $days ${daysWordRu(days)}")}
+        sitting?.let{(ms,at)->row(tileOf("hour",violet),"Самая долгая сессия",duration(ms))}
+        day?.let{(n,at)->row(tileOf("pages",mint),"Больше всего за день","$n ${issuesWord(n)}")}
         box.contentDescription="Рекорды комиксов"
         add(box)
     }
@@ -406,15 +406,15 @@ internal class StatisticsScreen(private val a:MainActivity,private val data:JSON
         if(fast==null&&sitting==null&&day==null)return
         val box=surface();box.addView(kicker("Рекорды"))
         // a long title takes two lines, never cut in the middle of the first; the quiet line under it says how long it took
-        fun row(lead:View,title:String,value:String,side:String,sub:String=""){space(box,16)
+        fun row(lead:View,title:String,value:String,sub:String=""){space(box,16)
             val r=a.line().apply{gravity=Gravity.CENTER_VERTICAL};r.addView(lead,LinearLayout.LayoutParams(a.d(44),a.d(44)).apply{marginEnd=a.d(14)})
             val t=a.column();t.addView(label(title,Type.SECONDARY));t.addView(a.text(value,Type.H2,a.fg,true,serif=true).apply{maxLines=2;ellipsize=android.text.TextUtils.TruncateAt.END;setPadding(0,a.d(3),0,0)})
             if(sub.isNotBlank())t.addView(label(sub,Type.SECONDARY).apply{setPadding(0,a.d(2),0,0)});r.addView(t,LinearLayout.LayoutParams(0,-2,1f))
-            if(side.isNotBlank())r.addView(label(side,Type.SECONDARY).apply{gravity=Gravity.END},LinearLayout.LayoutParams(-2,-2).apply{marginStart=a.d(10)});box.addView(r)}
+            box.addView(r)}
         fun tileOf(kind:String,c:Int)=RecordTile(a,kind,c)
-        fast?.let{(b,days,ms)->row(tileOf("bolt",orange),"Быстрее всего прочитана","«${b.str("title")}»",if(ms>=3_600_000L)"${ms/3_600_000L} ч\nчтения" else if(ms>=60000)"${ms/60000} мин\nчтения" else "","за $days ${daysWordRu(days)}")}
-        sitting?.let{(ms,at)->row(tileOf("hour",violet),"Самая долгая сессия",duration(ms),at?.let{dayMonth(it)}?:"")}
-        day?.let{(pages,at)->row(tileOf("pages",mint),"Больше всего за день","$pages ${pagesWord(pages)}",dayMonth(at))}
+        fast?.let{(b,days,ms)->row(tileOf("bolt",orange),"Быстрее всего прочитана","«${b.str("title")}»","за $days ${daysWordRu(days)}")}
+        sitting?.let{(ms,at)->row(tileOf("hour",violet),"Самая долгая сессия",duration(ms))}
+        day?.let{(pages,at)->row(tileOf("pages",mint),"Больше всего за день","$pages ${pagesWord(pages)}")}
         box.contentDescription="Рекорды"
         add(box)
     }
