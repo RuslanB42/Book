@@ -44,7 +44,6 @@ internal class StatisticsScreen(private val a:MainActivity,private val data:JSON
     private val violet get()=Palette.violet(light)
     private val rose get()=Palette.rose(light)
     private val orange get()=Palette.orange(light)
-    private val amber get()=Palette.amber(light)
     private fun label(s:String,size:Float=Type.TEXT,color:Int=captionInk,bold:Boolean=false)=a.text(s,size,color,bold)
     private fun space(box:LinearLayout,n:Int=12)=a.space(box,n)
     private fun pill(color:Int,radius:Int)=GradientDrawable().apply{setColor(color);cornerRadius=a.d(radius).toFloat()}
@@ -396,7 +395,7 @@ internal class StatisticsScreen(private val a:MainActivity,private val data:JSON
             if(sub.isNotBlank())t.addView(label(sub,Type.SECONDARY).apply{setPadding(0,a.d(2),0,0)});r.addView(t,LinearLayout.LayoutParams(0,-2,1f))
             box.addView(r)}
         fun tileOf(kind:String,c:Int)=RecordTile(a,kind,c)
-        fast?.let{(s,days,ms)->row(tileOf("bolt",amber),amber,"Быстрее всего дочитана серия","«${s.name}»","за $days ${daysWordRu(days)}")}
+        fast?.let{(s,days,ms)->row(tileOf("bolt",orange),orange,"Быстрее всего дочитана серия","«${s.name}»","за $days ${daysWordRu(days)}")}
         sitting?.let{(ms,at)->row(tileOf("hour",violet),violet,"Самая долгая сессия",duration(ms))}
         day?.let{(n,at)->row(tileOf("pages",mint),mint,"Больше всего за день","$n ${issuesWord(n)}")}
         box.contentDescription="Рекорды комиксов"
@@ -417,7 +416,7 @@ internal class StatisticsScreen(private val a:MainActivity,private val data:JSON
             if(sub.isNotBlank())t.addView(label(sub,Type.SECONDARY).apply{setPadding(0,a.d(2),0,0)});r.addView(t,LinearLayout.LayoutParams(0,-2,1f))
             box.addView(r)}
         fun tileOf(kind:String,c:Int)=RecordTile(a,kind,c)
-        fast?.let{(b,days,ms)->row(tileOf("bolt",amber),amber,"Быстрее всего прочитана","«${b.str("title")}»","за $days ${daysWordRu(days)}")}
+        fast?.let{(b,days,ms)->row(tileOf("bolt",orange),orange,"Быстрее всего прочитана","«${b.str("title")}»","за $days ${daysWordRu(days)}")}
         sitting?.let{(ms,at)->row(tileOf("hour",violet),violet,"Самая долгая сессия",duration(ms))}
         day?.let{(pages,at)->row(tileOf("pages",mint),mint,"Больше всего за день","$pages ${pagesWord(pages)}")}
         box.contentDescription="Рекорды"

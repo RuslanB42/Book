@@ -243,22 +243,36 @@ internal class EdgeLine(private val a:MainActivity,private val ink:Int,private v
     override fun onDetachedFromWindow(){removeCallbacks(start);super.onDetachedFromWindow()}
 }
 
-/** A record's tile: a rounded square washed with the record's colour, its line icon in that colour, a thin rim and a soft
- *  glow around it. The view is wider than the tile by [GLOW] on every side (the glow lives there), so its row takes it back with a negative margin. */
+/** A record's tile: a rounded square in the record's colour, deeper toward a corner, with a gloss (a soft light from the
+ *  upper left, a bright thin edge along the top and a little shade at the bottom), a soft glow round it in the same colour,
+ *  and a line icon in a deep shade of that colour, pressed into the tile.
+ *  The view is wider than the tile by [GLOW] on every side (the glow lives there), so its row takes it back with a negative margin. */
 internal class RecordTile(private val a:MainActivity,private val kind:String,private val color:Int):View(a){
     private val p=Paint(Paint.ANTI_ALIAS_FLAG);private val box=RectF();private val edge=RectF()
     init{importantForAccessibility=IMPORTANT_FOR_ACCESSIBILITY_NO}
+    private fun shade(k:Float)=Color.rgb((Color.red(color)*k).toInt(),(Color.green(color)*k).toInt(),(Color.blue(color)*k).toInt())
     override fun onDraw(c:Canvas){val d=a.resources.displayMetrics.density;val g=GLOW*d
-        val cx=width/2f;val cy=height/2f;val half=22f*d
+        val cx=width/2f;val cy=height/2f;val half=22f*d;val w=2*half
         // the glow: the colour, strongest at the tile and gone at the edge of the view
-        val peak=if(a.light)58 else 96
-        p.style=Paint.Style.FILL;p.shader=RadialGradient(cx,cy,half+g,intArrayOf(Ui.alpha(color,peak),Ui.alpha(color,peak/3),Ui.alpha(color,0)),floatArrayOf(.52f,.8f,1f),Shader.TileMode.CLAMP)
+        val peak=if(a.light)70 else 110
+        p.style=Paint.Style.FILL;p.shader=RadialGradient(cx,cy,half+g,intArrayOf(Ui.alpha(color,peak),Ui.alpha(color,peak/3),Ui.alpha(color,0)),floatArrayOf(.55f,.82f,1f),Shader.TileMode.CLAMP)
         c.drawCircle(cx,cy,half+g,p)
-        box.set(cx-half,cy-half,cx+half,cy+half);val r=14f*d
-        p.shader=LinearGradient(0f,box.top,0f,box.bottom,Ui.alpha(color,if(a.light)52 else 70),Ui.alpha(color,if(a.light)28 else 36),Shader.TileMode.CLAMP);c.drawRoundRect(box,r,r,p)
-        val s=1.1f*d;edge.set(box.left+s/2,box.top+s/2,box.right-s/2,box.bottom-s/2);p.style=Paint.Style.STROKE;p.strokeWidth=s
-        p.shader=LinearGradient(0f,box.top,0f,box.bottom,Ui.alpha(color,150),Ui.alpha(color,40),Shader.TileMode.CLAMP);c.drawRoundRect(edge,r-s/2,r-s/2,p);p.shader=null
-        val z=22f*d/24f;c.save();c.translate(cx-12f*z,cy-12f*z);c.scale(z,z);IosIcons.draw(c,when(kind){"bolt"->"bolt";"hour"->"hourglass";else->"sheet"},color);c.restore()}
+        c.save();c.translate(cx-half,cy-half)
+        box.set(0f,0f,w,w);val r=14f*d
+        p.shader=LinearGradient(0f,0f,w*.7f,w,color,shade(.74f),Shader.TileMode.CLAMP);c.drawRoundRect(box,r,r,p)
+        // the light: a pool in the upper left that fades out before the middle
+        p.shader=RadialGradient(w*.18f,w*.06f,w*.95f,intArrayOf(Color.argb(120,255,255,255),Color.argb(34,255,255,255),Color.argb(0,255,255,255)),floatArrayOf(0f,.45f,1f),Shader.TileMode.CLAMP);c.drawRoundRect(box,r,r,p)
+        // the lower edge takes a little shade, so the tile has a body
+        p.shader=LinearGradient(0f,w*.55f,0f,w,Color.argb(0,0,0,0),Color.argb(46,0,0,0),Shader.TileMode.CLAMP);c.drawRoundRect(box,r,r,p);p.shader=null
+        // a thin bright rim, brightest at the top and gone by the bottom
+        val s=1.1f*d;edge.set(s/2,s/2,w-s/2,w-s/2);p.style=Paint.Style.STROKE;p.strokeWidth=s
+        p.shader=LinearGradient(0f,0f,0f,w,Color.argb(150,255,255,255),Color.argb(0,255,255,255),Shader.TileMode.CLAMP);c.drawRoundRect(edge,r-s/2,r-s/2,p);p.shader=null
+        // the icon: a deep shade of the colour, with a faint light edge under it, as if pressed into the tile
+        val name=when(kind){"bolt"->"bolt";"hour"->"hourglass";else->"sheet"}
+        val z=22f*d/24f
+        c.save();c.translate(w/2f-12f*z,w/2f-12f*z+.9f*d);c.scale(z,z);IosIcons.draw(c,name,Color.argb(85,255,255,255));c.restore()
+        c.save();c.translate(w/2f-12f*z,w/2f-12f*z);c.scale(z,z);IosIcons.draw(c,name,shade(.36f));c.restore()
+        c.restore()}
     companion object{const val GLOW=10}
 }
 
