@@ -73,8 +73,8 @@ fun MainActivity.metadataEditor(book:JSONObject) {
         fill()}
     gap()
     val more=card();
-    // the genres: the book's own first (the ones the app found are marked with a spark), then every genre there is in a list
-    // that folds, then the reader's own; a tap on a tag puts it in or takes it out
+    // the genres, all in one flow of tags: the book's own first (the ones the app found carry a spark), then the others, the most
+    // used first, a few of them and «Ещё N» for the rest, and «Свой жанр» last; a tap moves a tag to the front, the others glide
     val comic=isComic(book)
     val raw=book.optJSONArray("genres")?.strings().orEmpty()
     val had=raw.mapNotNull{Genres.name(it)}.distinct()
@@ -83,43 +83,37 @@ fun MainActivity.metadataEditor(book:JSONObject) {
     run{val act=this;val cell=column().apply{setPadding(0,d(10),0,d(14))};cell.addView(text("Жанры",Type.CAPTION,muted))
         val collator=java.text.Collator.getInstance(java.util.Locale("ru"))
         val inLibrary=books.filter{isComic(it)==comic}.flatMap{b->b.optJSONArray("genres")?.strings().orEmpty().mapNotNull{Genres.name(it)}}
+        val usage=inLibrary.groupingBy{it}.eachCount()
         val added=LinkedHashSet<String>()
-        val mine=FlowRow(this,d(8),d(8)){false};val rest=FlowRow(this,d(8),d(8)){false}
-        val body=column()
-        var open=chosen.isEmpty()
-        val arrow=Chevron(this).apply{rotation=if(open)90f else 0f}
-        val fold=line().apply{gravity=Gravity.CENTER_VERTICAL;minimumHeight=d(44);isClickable=true;press(this);contentDescription="Все жанры"}
-        fold.addView(text("Все жанры",Type.TEXT,fg,true),LinearLayout.LayoutParams(0,-2,1f));fold.addView(arrow,LinearLayout.LayoutParams(d(20),d(20)))
-        var rebuild:()->Unit={}
-        // a tap: the tag animates, then moves to the other row
+        val flow=FlowRow(this,d(8),d(8),glideAll=true){!reducedMotion}
+        val chips=HashMap<String,ReviewChip>()
+        var expanded=false;var built=false
+        var refresh:()->Unit={}
         fun toggled(n:String,chip:ReviewChip){if(chip.selectedNow){if(n !in chosen)chosen.add(n)}else chosen.remove(n)
-            cell.postDelayed({rebuild()},if(reducedMotion)0L else 220L)}
-        rebuild={mine.removeAllViews();rest.removeAllViews()
-            chosen.forEach{n->mine.addView(ReviewChip(act,n,true){chip->toggled(n,chip)}.apply{mark=n in found})}
-            val own=Genres.custom(act,comic)
-            (Genres.listFor(comic)+own+inLibrary+had+added).distinct().filter{it !in chosen}.sortedWith(compareBy(collator){it}).forEach{n->
-                rest.addView(ReviewChip(act,n,false){chip->toggled(n,chip)}.apply{if(n in own)setOnLongClickListener{Genres.removeCustom(act,comic,n);added.remove(n);haptic(act,Haptic.CONFIRM);rebuild();true}})}
-            mine.visibility=if(chosen.isEmpty())View.GONE else View.VISIBLE}
-        cell.addView(mine,LinearLayout.LayoutParams(-1,-2).apply{topMargin=d(10)})
-        cell.addView(fold,LinearLayout.LayoutParams(-1,-2).apply{topMargin=d(4)})
-        body.visibility=if(open)View.VISIBLE else View.GONE
-        body.addView(rest,LinearLayout.LayoutParams(-1,-2).apply{topMargin=d(6)})
-        // the reader's own genre
-        val typed=EditText(this).apply{typeface=PolkaFonts.sans(400);setHint("Свой жанр");setTextColor(fg);setHintTextColor(Ui.alpha(muted,0x88));textSize=Type.BODY;background=null;setPadding(d(14),d(10),d(8),d(10));isSingleLine=true
-            imeOptions=android.view.inputmethod.EditorInfo.IME_ACTION_DONE;inputType=android.text.InputType.TYPE_CLASS_TEXT or android.text.InputType.TYPE_TEXT_FLAG_CAP_SENTENCES}
-        val addOwn=text("Добавить",Type.TEXT,fg,true).apply{gravity=Gravity.CENTER;setPadding(d(14),0,d(14),0);minHeight=d(40);isClickable=true;press(this)}
-        val ownRow=line().apply{gravity=Gravity.CENTER_VERTICAL;background=shape(Ui.pressed(light),Radius.R20)}
-        ownRow.addView(typed,LinearLayout.LayoutParams(0,-2,1f));ownRow.addView(addOwn)
-        body.addView(ownRow,LinearLayout.LayoutParams(-1,-2).apply{topMargin=d(12)})
-        fun addTyped(){val n=Genres.addCustom(this,comic,typed.text.toString())?:return
-            typed.setText("");if(n !in chosen)chosen.add(n);added.add(n);typed.haptic(act,Haptic.CONFIRM);rebuild()}
-        typed.setOnEditorActionListener{_,_,_->addTyped();true};addOwn.setOnClickListener{addTyped()}
-        cell.addView(body,LinearLayout.LayoutParams(-1,-2))
-        fold.setOnClickListener{open=!open;fold.haptic(act,Haptic.SELECT)
-            arrow.animate().rotation(if(open)90f else 0f).setDuration(if(reducedMotion)0L else Motion.FAST).start()
-            body.visibility=if(open)View.VISIBLE else View.GONE
-            if(open&&!reducedMotion){body.alpha=0f;body.animate().alpha(1f).setDuration(Motion.STANDARD).setInterpolator(MotionSpec.enter).start()}}
-        rebuild();more.addView(cell)}
+            cell.postDelayed({refresh()},if(reducedMotion)0L else 220L)}
+        fun chipFor(n:String):ReviewChip=chips.getOrPut(n){ReviewChip(act,n,n in chosen){c->toggled(n,c)}.apply{mark=n in found
+            if(n in Genres.custom(act,comic))setOnLongClickListener{v->Genres.removeCustom(act,comic,n);added.remove(n);if(n !in chosen)chips.remove(n);v.haptic(act,Haptic.CONFIRM);refresh();true}}}
+        val moreChip=GenreMore(this){expanded=!expanded;refresh()}
+        val own=OwnGenreChip(this){typed->
+            val n=Genres.addCustom(act,comic,typed)
+            if(n!=null&&n !in chosen){added.add(n)
+                val c=chips[n]
+                if(c!=null)c.performClick() else{chosen.add(n);flow.haptic(act,Haptic.CONFIRM);refresh()}}}
+        fun order():List<View>{
+            val others=(Genres.listFor(comic)+Genres.custom(act,comic)+inLibrary+had+added).distinct().filter{it !in chosen}
+                .sortedWith(compareByDescending<String>{usage[it]?:0}.thenBy(collator){it})
+            val first=if(chosen.isEmpty())12 else 8
+            val shown=if(expanded)others.size else minOf(first,others.size)
+            val list=ArrayList<View>();chosen.forEach{list.add(chipFor(it))};others.take(shown).forEach{list.add(chipFor(it))}
+            if(others.size>first){moreChip.text=if(expanded)"Свернуть" else "Ещё ${others.size-shown}";list.add(moreChip)}
+            list.add(own);return list}
+        refresh={val list=order();val now=(0 until flow.childCount).map{flow.getChildAt(it)};val gone=now.filter{it !in list}
+            fun place(){gone.forEach{it.alpha=1f};flow.arrange(list)
+                if(built&&!reducedMotion)list.filter{it !in now}.forEach{v->v.alpha=0f;v.animate().alpha(1f).setDuration(Motion.STANDARD).setInterpolator(MotionSpec.enter).start()}
+                built=true}
+            if(gone.isEmpty()||!built||reducedMotion)place() else{gone.forEach{it.animate().alpha(0f).setDuration(Motion.FAST).start()};flow.postDelayed({place()},Motion.FAST)}}
+        cell.addView(flow,LinearLayout.LayoutParams(-1,-2).apply{topMargin=d(10)})
+        refresh();more.addView(cell)}
     divider(more);field(more,"lang","Язык","ru, en…");box.addView(more)
     gap()
     val about=card();field(about,"annotation","Аннотация","О чём эта книга",true);box.addView(about)

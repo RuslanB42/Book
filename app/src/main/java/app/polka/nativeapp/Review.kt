@@ -69,6 +69,13 @@ internal class FlowRow(c:Context,private val hGap:Int,private val vGap:Int,priva
             spots[ch]=Point(x,y)}}
     override fun onViewRemoved(child:View){super.onViewRemoved(child);spots.remove(child)}
     fun reset(){hAnim?.cancel();shownH=-1;targetH=-1;spots.clear()}
+    /** The children in this order (a view not yet here is added, one not named is removed). The ones that stay keep their places, so those that move glide. */
+    fun arrange(order:List<View>){val keep=order.toHashSet()
+        for(i in childCount-1 downTo 0)if(getChildAt(i) !in keep)removeViewAt(i)
+        order.forEach{if(it.parent==null)addView(it)}
+        detachAllViewsFromParent()
+        order.forEachIndexed{i,v->attachViewToParent(v,i,v.layoutParams?:generateDefaultLayoutParams())}
+        requestLayout();invalidate()}
 }
 
 /** A quick mark. Choosing it fills it with the text colour; its size never changes, so nothing around it moves. */
