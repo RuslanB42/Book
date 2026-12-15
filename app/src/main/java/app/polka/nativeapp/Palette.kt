@@ -48,6 +48,8 @@ internal object Palette {
     val statViolet=c(0xffc7a3ff)
     val statCyan=c(0xff60e0ee)
     fun blue(l:Boolean)=if(l)c(0xff3f6fe0) else c(0xff6a94f8)
+    /** A record's gold: the fastest book. */
+    fun gold(l:Boolean)=if(l)c(0xffc27d00) else c(0xffffc233)
     fun mint(l:Boolean)=if(l)c(0xff1f9d73) else c(0xff4fd6a2)
     fun violet(l:Boolean)=if(l)c(0xff7a56d8) else c(0xffa98bf7)
     fun rose(l:Boolean)=if(l)c(0xffd0457f) else c(0xfff28bb5)

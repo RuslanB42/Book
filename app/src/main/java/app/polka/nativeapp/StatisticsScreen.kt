@@ -44,6 +44,7 @@ internal class StatisticsScreen(private val a:MainActivity,private val data:JSON
     private val violet get()=Palette.violet(light)
     private val rose get()=Palette.rose(light)
     private val orange get()=Palette.orange(light)
+    private val gold get()=Palette.gold(light)
     private fun label(s:String,size:Float=Type.TEXT,color:Int=captionInk,bold:Boolean=false)=a.text(s,size,color,bold)
     private fun space(box:LinearLayout,n:Int=12)=a.space(box,n)
     private fun pill(color:Int,radius:Int)=GradientDrawable().apply{setColor(color);cornerRadius=a.d(radius).toFloat()}
@@ -387,15 +388,17 @@ internal class StatisticsScreen(private val a:MainActivity,private val data:JSON
         if(fast==null&&sitting==null&&day==null)return
         val box=surface();box.addView(kicker("Рекорды"))
         // a long title takes two lines, never cut in the middle of the first; the quiet line under it says how long it took
-        fun row(lead:View,title:String,value:String,sub:String=""){space(box,16)
-            val r=a.line().apply{gravity=Gravity.CENTER_VERTICAL};r.addView(lead,LinearLayout.LayoutParams(a.d(44),a.d(44)).apply{marginEnd=a.d(14)})
-            val t=a.column();t.addView(label(title,Type.SECONDARY));t.addView(a.text(value,Type.H2,a.fg,true,serif=true).apply{maxLines=2;ellipsize=android.text.TextUtils.TruncateAt.END;setPadding(0,a.d(3),0,0)})
+        fun row(lead:View,tint:Int,title:String,value:String,sub:String=""){space(box,16)
+            // the tile's glow reaches past its 44 dp, so the rows and the card let it out
+            val r=a.line().apply{gravity=Gravity.CENTER_VERTICAL;clipChildren=false};box.clipChildren=false
+            val big=a.d(44+2*RecordTile.GLOW);r.addView(lead,LinearLayout.LayoutParams(big,big).apply{marginStart=-a.d(RecordTile.GLOW);marginEnd=a.d(14-RecordTile.GLOW)})
+            val t=a.column();t.addView(label(title,Type.SECONDARY,tint,true));t.addView(a.text(value,Type.H2,a.fg,true,serif=true).apply{maxLines=2;ellipsize=android.text.TextUtils.TruncateAt.END;setPadding(0,a.d(3),0,0)})
             if(sub.isNotBlank())t.addView(label(sub,Type.SECONDARY).apply{setPadding(0,a.d(2),0,0)});r.addView(t,LinearLayout.LayoutParams(0,-2,1f))
             box.addView(r)}
         fun tileOf(kind:String,c:Int)=RecordTile(a,kind,c)
-        fast?.let{(s,days,ms)->row(tileOf("bolt",orange),"Быстрее всего дочитана серия","«${s.name}»","за $days ${daysWordRu(days)}")}
-        sitting?.let{(ms,at)->row(tileOf("hour",violet),"Самая долгая сессия",duration(ms))}
-        day?.let{(n,at)->row(tileOf("pages",mint),"Больше всего за день","$n ${issuesWord(n)}")}
+        fast?.let{(s,days,ms)->row(tileOf("bolt",gold),gold,"Быстрее всего дочитана серия","«${s.name}»","за $days ${daysWordRu(days)}")}
+        sitting?.let{(ms,at)->row(tileOf("hour",violet),violet,"Самая долгая сессия",duration(ms))}
+        day?.let{(n,at)->row(tileOf("pages",mint),mint,"Больше всего за день","$n ${issuesWord(n)}")}
         box.contentDescription="Рекорды комиксов"
         add(box)
     }
@@ -406,15 +409,17 @@ internal class StatisticsScreen(private val a:MainActivity,private val data:JSON
         if(fast==null&&sitting==null&&day==null)return
         val box=surface();box.addView(kicker("Рекорды"))
         // a long title takes two lines, never cut in the middle of the first; the quiet line under it says how long it took
-        fun row(lead:View,title:String,value:String,sub:String=""){space(box,16)
-            val r=a.line().apply{gravity=Gravity.CENTER_VERTICAL};r.addView(lead,LinearLayout.LayoutParams(a.d(44),a.d(44)).apply{marginEnd=a.d(14)})
-            val t=a.column();t.addView(label(title,Type.SECONDARY));t.addView(a.text(value,Type.H2,a.fg,true,serif=true).apply{maxLines=2;ellipsize=android.text.TextUtils.TruncateAt.END;setPadding(0,a.d(3),0,0)})
+        fun row(lead:View,tint:Int,title:String,value:String,sub:String=""){space(box,16)
+            // the tile's glow reaches past its 44 dp, so the rows and the card let it out
+            val r=a.line().apply{gravity=Gravity.CENTER_VERTICAL;clipChildren=false};box.clipChildren=false
+            val big=a.d(44+2*RecordTile.GLOW);r.addView(lead,LinearLayout.LayoutParams(big,big).apply{marginStart=-a.d(RecordTile.GLOW);marginEnd=a.d(14-RecordTile.GLOW)})
+            val t=a.column();t.addView(label(title,Type.SECONDARY,tint,true));t.addView(a.text(value,Type.H2,a.fg,true,serif=true).apply{maxLines=2;ellipsize=android.text.TextUtils.TruncateAt.END;setPadding(0,a.d(3),0,0)})
             if(sub.isNotBlank())t.addView(label(sub,Type.SECONDARY).apply{setPadding(0,a.d(2),0,0)});r.addView(t,LinearLayout.LayoutParams(0,-2,1f))
             box.addView(r)}
         fun tileOf(kind:String,c:Int)=RecordTile(a,kind,c)
-        fast?.let{(b,days,ms)->row(tileOf("bolt",orange),"Быстрее всего прочитана","«${b.str("title")}»","за $days ${daysWordRu(days)}")}
-        sitting?.let{(ms,at)->row(tileOf("hour",violet),"Самая долгая сессия",duration(ms))}
-        day?.let{(pages,at)->row(tileOf("pages",mint),"Больше всего за день","$pages ${pagesWord(pages)}")}
+        fast?.let{(b,days,ms)->row(tileOf("bolt",gold),gold,"Быстрее всего прочитана","«${b.str("title")}»","за $days ${daysWordRu(days)}")}
+        sitting?.let{(ms,at)->row(tileOf("hour",violet),violet,"Самая долгая сессия",duration(ms))}
+        day?.let{(pages,at)->row(tileOf("pages",mint),mint,"Больше всего за день","$pages ${pagesWord(pages)}")}
         box.contentDescription="Рекорды"
         add(box)
     }
