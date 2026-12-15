@@ -70,10 +70,13 @@ internal class TapAway(a:MainActivity):LinearLayout(a){
  * grows over them, and they come in the way the app's menus do (fading in from a little below, out of a blur) while the
  * height follows on the same curve; whatever stands under the box goes down with it.
  */
-internal class FoldBox(private val a:MainActivity,private val flow:FlowRow):ViewGroup(a){
+internal class FoldBox(private val a:MainActivity,private val flow:FlowRow,private val rows:Int=5):ViewGroup(a){
     private var hidden:Set<View> = emptySet()
-    private var open=false
+    var isOpen=false;private set
+    /** Told how many tags lie below the visible lines. */
+    var onFold:((Int)->Unit)?=null
     private var p=0f
+    private var revealOk=false
     private var shown=-1;private var goal=-1
     private val revealing=HashSet<View>()
     private var pAnim:ValueAnimator?=null;private var hAnim:ValueAnimator?=null
@@ -81,23 +84,30 @@ internal class FoldBox(private val a:MainActivity,private val flow:FlowRow):View
     /** [k] 0 → gone (a little low, blurred), 1 → in its place. */
     private fun look(c:View,k:Float){c.alpha=k;c.translationY=a.d(8)*(1f-k)
         if(android.os.Build.VERSION.SDK_INT>=31){val r=a.d(8)*(1f-k);c.setRenderEffect(if(r<.5f)null else android.graphics.RenderEffect.createBlurEffect(r,r,android.graphics.Shader.TileMode.DECAL))}}
-    fun set(hide:Set<View>,wantOpen:Boolean,animate:Boolean){
-        // chips that come in out of the fold (only when it is closed: with it open they were in sight already)
-        val becoming=if(animate&&!a.reducedMotion&&p<=0.01f&&!open)hidden-hide else emptySet()
-        hidden=hide
-        becoming.forEach{v->revealing.add(v)
-            ValueAnimator.ofFloat(0f,1f).apply{duration=Motion.STANDARD;interpolator=MotionSpec.enter;addUpdateListener{look(v,it.animatedValue as Float)}
-                addListener(object:android.animation.AnimatorListenerAdapter(){override fun onAnimationEnd(an:android.animation.Animator){revealing.remove(v);look(v,1f)}});start()}}
-        if(wantOpen!=open){open=wantOpen;val to=if(open)1f else 0f;pAnim?.cancel()
-            if(!animate||a.reducedMotion||!isLaidOut)p=to
-            else pAnim=ValueAnimator.ofFloat(p,to).apply{duration=Motion.EMPHASIS;interpolator=MotionSpec.enter;addUpdateListener{p=it.animatedValue as Float;fade();requestLayout()};start()}}
+    fun setOpen(v:Boolean,animate:Boolean){
+        if(v==isOpen)return
+        isOpen=v;val to=if(v)1f else 0f;pAnim?.cancel()
+        if(!animate||a.reducedMotion||!isLaidOut)p=to
+        else pAnim=ValueAnimator.ofFloat(p,to).apply{duration=Motion.EMPHASIS;interpolator=MotionSpec.enter;addUpdateListener{p=it.animatedValue as Float;fade();requestLayout()};start()}
         fade();requestLayout()}
+    /** The tags were put in another order: those that come out of the fold with it may come in softly. */
+    fun refreshed(animate:Boolean){revealOk=animate;requestLayout()}
     private fun fade(){for(i in 0 until flow.childCount){val c=flow.getChildAt(i)
         if(c in hidden)look(c,p) else if(c !in revealing&&c.alpha!=1f)look(c,1f)}}
     override fun onMeasure(ws:Int,hs:Int){val w=MeasureSpec.getSize(ws)
         flow.measure(MeasureSpec.makeMeasureSpec(w,MeasureSpec.EXACTLY),MeasureSpec.makeMeasureSpec(0,MeasureSpec.UNSPECIFIED))
         val full=flow.measuredHeight
-        val folded=if(hidden.isEmpty())full else flow.bottomOf(hidden,w)
+        // the fold always falls between two lines, so nothing that is hidden stands in a line that is shown
+        val (edge,below)=flow.fold(rows,w)
+        if(below!=hidden){
+            val becoming=if(revealOk&&!a.reducedMotion&&p<=0.01f&&!isOpen)hidden-below else emptySet()
+            hidden=below;fade()
+            becoming.forEach{v->revealing.add(v)
+                ValueAnimator.ofFloat(0f,1f).apply{duration=Motion.STANDARD;interpolator=MotionSpec.enter;addUpdateListener{look(v,it.animatedValue as Float)}
+                    addListener(object:android.animation.AnimatorListenerAdapter(){override fun onAnimationEnd(an:android.animation.Animator){revealing.remove(v);look(v,1f)}});start()}}
+            post{onFold?.invoke(below.size)}}
+        revealOk=false
+        val folded=if(below.isEmpty())full else edge
         val target=folded+((full-folded)*p).toInt()
         if(shown<0||!isLaidOut){shown=target;goal=target}
         else if(pAnim?.isRunning==true){hAnim?.cancel();shown=target;goal=target}

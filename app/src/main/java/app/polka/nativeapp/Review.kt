@@ -69,8 +69,10 @@ internal class FlowRow(c:Context,private val hGap:Int,private val vGap:Int,priva
             spots[ch]=Point(x,y)}}
     override fun onViewRemoved(child:View){super.onViewRemoved(child);spots.remove(child)}
     fun reset(){hAnim?.cancel();shownH=-1;targetH=-1;spots.clear()}
-    /** The lowest edge of the children that are not in [skip], as they stand at this width (the children must have been measured). */
-    fun bottomOf(skip:Set<View>,maxW:Int):Int{var b=0;place(maxW){ch,_,y->if(ch !in skip)b=maxOf(b,y+ch.measuredHeight)};return b}
+    /** The lower edge of the first [rows] lines and the children that stand below them, as they lie at this width (the children must have been measured). */
+    fun fold(rows:Int,maxW:Int):Pair<Int,Set<View>>{var b=0;var row=0;var lastY=-1;val below=HashSet<View>()
+        place(maxW){ch,_,y->if(y!=lastY){row++;lastY=y};if(row>rows)below.add(ch) else b=maxOf(b,y+ch.measuredHeight)}
+        return b to below}
     /** The children in this order (a view not yet here is added, one not named is removed). The ones that stay keep their places, so those that move glide. */
     fun arrange(order:List<View>){val keep=order.toHashSet()
         for(i in childCount-1 downTo 0)if(getChildAt(i) !in keep)removeViewAt(i)

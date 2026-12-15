@@ -88,7 +88,7 @@ fun MainActivity.metadataEditor(book:JSONObject) {
         val flow=FlowRow(this,d(8),d(8),glideAll=true,animateHeight=false){!reducedMotion}
         val fold=FoldBox(this,flow)
         val chips=HashMap<String,ReviewChip>()
-        var expanded=false;var built=false
+        var built=false
         var refresh:()->Unit={}
         fun toggled(n:String,chip:ReviewChip){if(chip.selectedNow){if(n !in chosen)chosen.add(n)}else chosen.remove(n)
             cell.postDelayed({refresh()},if(reducedMotion)0L else 220L)}
@@ -102,7 +102,12 @@ fun MainActivity.metadataEditor(book:JSONObject) {
             if(users.isEmpty())go() else confirm("Удалить жанр «$n»?","Он пропадёт и у других книг: ${users.size}."){go()}}
         fun chipFor(n:String):ReviewChip=chips.getOrPut(n){ReviewChip(act,n,n in chosen){c->toggled(n,c)}.apply{mark=n in found
             if(n in Genres.custom(act,comic))onRemove={drop(n)}}}
-        val moreChip=GenreMore(this){expanded=!expanded;refresh()}
+        var tailN=0;var moreRef:TextView?=null
+        val moreChip=GenreMore(this){fold.setOpen(!fold.isOpen,true);moreRef?.text=if(fold.isOpen)"Свернуть" else "Ещё $tailN"}
+        moreRef=moreChip;moreChip.visibility=View.GONE
+        fold.onFold={n->tailN=n;moreChip.visibility=if(n==0)View.GONE else View.VISIBLE
+            if(n==0&&fold.isOpen)fold.setOpen(false,false)
+            if(n>0)moreChip.text=if(fold.isOpen)"Свернуть" else "Ещё $n"}
         val own=OwnGenreChip(this){typed->
             val n=Genres.addCustom(act,comic,typed)
             if(n!=null&&n !in chosen){added.add(n)
@@ -114,14 +119,8 @@ fun MainActivity.metadataEditor(book:JSONObject) {
         refresh={
             val others=(Genres.listFor(comic)+Genres.custom(act,comic)+inLibrary+had+added).distinct().filter{it !in chosen&&it !in dropped}
                 .sortedWith(compareByDescending<String>{usage[it]?:0}.thenBy(collator){it})
-            val first=if(chosen.isEmpty())12 else 8
-            val tail=others.drop(first)
-            if(tail.isEmpty())expanded=false
             val list=ArrayList<View>();chosen.forEach{list.add(chipFor(it))};others.forEach{list.add(chipFor(it))}
-            val hidden=HashSet<View>();tail.forEach{hidden.add(chipFor(it))}
-            moreChip.visibility=if(tail.isEmpty())View.GONE else View.VISIBLE
-            if(tail.isNotEmpty())moreChip.text=if(expanded)"Свернуть" else "Ещё ${tail.size}"
-            flow.arrange(list);fold.set(hidden,expanded,built&&!reducedMotion);built=true}
+            flow.arrange(list);fold.refreshed(built&&!reducedMotion);built=true}
         cell.addView(fold,LinearLayout.LayoutParams(-1,-2).apply{topMargin=d(10)})
         cell.addView(footer,LinearLayout.LayoutParams(-1,-2).apply{topMargin=d(8)})
         refresh();more.addView(cell)}
