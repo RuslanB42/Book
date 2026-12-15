@@ -84,7 +84,7 @@ fun MainActivity.metadataEditor(book:JSONObject) {
         val collator=java.text.Collator.getInstance(java.util.Locale("ru"))
         val inLibrary=books.filter{isComic(it)==comic}.flatMap{b->b.optJSONArray("genres")?.strings().orEmpty().mapNotNull{Genres.name(it)}}
         val usage=inLibrary.groupingBy{it}.eachCount()
-        val added=LinkedHashSet<String>()
+        val added=LinkedHashSet<String>();val dropped=HashSet<String>()
         val flow=FlowRow(this,d(8),d(8),glideAll=true,animateHeight=false){!reducedMotion}
         val fold=FoldBox(this,flow)
         val chips=HashMap<String,ReviewChip>()
@@ -92,8 +92,16 @@ fun MainActivity.metadataEditor(book:JSONObject) {
         var refresh:()->Unit={}
         fun toggled(n:String,chip:ReviewChip){if(chip.selectedNow){if(n !in chosen)chosen.add(n)}else chosen.remove(n)
             cell.postDelayed({refresh()},if(reducedMotion)0L else 220L)}
+        // a genre of the reader's own goes from the list and from every book (those that have it are asked about first)
+        fun drop(n:String){
+            val users=books.filter{b->b.str("id")!=book.str("id")&&b.optJSONArray("genres")?.strings().orEmpty().any{Genres.name(it)==n}}
+            fun go(){Genres.removeCustom(act,comic,n);dropped.add(n);added.remove(n);chosen.remove(n);chips.remove(n)
+                users.forEach{u->val c=u.copyJson();c.put("genres",JSONArray(c.optJSONArray("genres")?.strings().orEmpty().filter{Genres.name(it)!=n}))
+                    c.put("genresAuto",JSONArray(c.optJSONArray("genresAuto")?.strings().orEmpty().filter{it!=n}));work({library.save(c)}){publishBook(c)}}
+                refresh()}
+            if(users.isEmpty())go() else confirm("Удалить жанр «$n»?","Он пропадёт и у других книг: ${users.size}."){go()}}
         fun chipFor(n:String):ReviewChip=chips.getOrPut(n){ReviewChip(act,n,n in chosen){c->toggled(n,c)}.apply{mark=n in found
-            if(n in Genres.custom(act,comic))setOnLongClickListener{v->Genres.removeCustom(act,comic,n);added.remove(n);if(n !in chosen)chips.remove(n);v.haptic(act,Haptic.CONFIRM);refresh();true}}}
+            if(n in Genres.custom(act,comic))onRemove={drop(n)}}}
         val moreChip=GenreMore(this){expanded=!expanded;refresh()}
         val own=OwnGenreChip(this){typed->
             val n=Genres.addCustom(act,comic,typed)
@@ -104,7 +112,7 @@ fun MainActivity.metadataEditor(book:JSONObject) {
         val footer=FlowRow(this,d(8),d(8),glideAll=true){!reducedMotion}
         footer.addView(moreChip);footer.addView(own)
         refresh={
-            val others=(Genres.listFor(comic)+Genres.custom(act,comic)+inLibrary+had+added).distinct().filter{it !in chosen}
+            val others=(Genres.listFor(comic)+Genres.custom(act,comic)+inLibrary+had+added).distinct().filter{it !in chosen&&it !in dropped}
                 .sortedWith(compareByDescending<String>{usage[it]?:0}.thenBy(collator){it})
             val first=if(chosen.isEmpty())12 else 8
             val tail=others.drop(first)

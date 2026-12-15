@@ -82,7 +82,8 @@ internal class FoldBox(private val a:MainActivity,private val flow:FlowRow):View
     private fun look(c:View,k:Float){c.alpha=k;c.translationY=a.d(8)*(1f-k)
         if(android.os.Build.VERSION.SDK_INT>=31){val r=a.d(8)*(1f-k);c.setRenderEffect(if(r<.5f)null else android.graphics.RenderEffect.createBlurEffect(r,r,android.graphics.Shader.TileMode.DECAL))}}
     fun set(hide:Set<View>,wantOpen:Boolean,animate:Boolean){
-        val becoming=if(animate&&!a.reducedMotion)hidden-hide else emptySet()
+        // chips that come in out of the fold (only when it is closed: with it open they were in sight already)
+        val becoming=if(animate&&!a.reducedMotion&&p<=0.01f&&!open)hidden-hide else emptySet()
         hidden=hide
         becoming.forEach{v->revealing.add(v)
             ValueAnimator.ofFloat(0f,1f).apply{duration=Motion.STANDARD;interpolator=MotionSpec.enter;addUpdateListener{look(v,it.animatedValue as Float)}
