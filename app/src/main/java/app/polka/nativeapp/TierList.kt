@@ -2,7 +2,6 @@ package app.polka.nativeapp
 
 import android.graphics.*
 import android.graphics.drawable.GradientDrawable
-import android.graphics.drawable.InsetDrawable
 import android.view.*
 import android.widget.*
 import org.json.JSONObject
@@ -72,8 +71,12 @@ internal class SeriesFan(a:MainActivity,issues:List<JSONObject>,small:Boolean):F
 }
 
 /** A tier letter: big serif, filled top to bottom with the tier's two tones and a soft glow of the same colour. */
-internal class TierLetter(private val a:MainActivity,private val k:Int,size:Float,private val glow:Boolean=true):TextView(a){
-    init{text=Tiers.letters[k];textSize=size;typeface=PolkaFonts.serif(a,true);includeFontPadding=false;gravity=Gravity.CENTER
+internal class TierLetter(private val a:MainActivity,private val k:Int,size:Float,private val glow:Boolean=true,private val room:Int=0):TextView(a){
+    /** How lit the letter is, 0..1: it grows a little and a soft glow of its own tone spreads round its outline (the view has [room] dp round it for that). */
+    var shine=0f
+        set(v){field=v;val (_,c2)=Tiers.tone(a,k);scaleX=1f+.16f*v;scaleY=scaleX
+            setShadowLayer(if(v<=0f)0f else a.d(16)*v,0f,0f,if(v<=0f)0 else Ui.alpha(c2,((if(a.light)0xa0 else 0xd0)*v).toInt()))}
+    init{text=Tiers.letters[k];textSize=size;typeface=PolkaFonts.serif(a,true);includeFontPadding=false;gravity=Gravity.CENTER;if(room>0)setPadding(a.d(room),a.d(room),a.d(room),a.d(room))
         importantForAccessibility=IMPORTANT_FOR_ACCESSIBILITY_NO;setLayerType(LAYER_TYPE_SOFTWARE,null)
         // the gradient is drawn through the text colour's alpha: the theme's default text colour is see-through and faded the letters
         setTextColor(Color.WHITE)}
@@ -101,25 +104,25 @@ internal class TierBackdrop(private val a:MainActivity):android.graphics.drawabl
 /** One tier on the full screen: the letter with its name on the left, the covers on the right, a hairline above. */
 internal class TierRow(private val a:MainActivity,val k:Int,val covers:FlowRow):LinearLayout(a){
     private val hair=Paint().apply{color=Ui.fill(a.light)}
-    private val band:InsetDrawable
+    private var letter:TierLetter?=null
+    private var anim:android.animation.ValueAnimator?=null
     var lit=false;private set
     init{orientation=HORIZONTAL;clipChildren=false;clipToPadding=false;setWillNotDraw(false)
-        setPadding(a.d(8),a.d(14),a.d(18),a.d(14));minimumHeight=a.d(100)
-        val label=a.column().apply{gravity=Gravity.CENTER_HORIZONTAL}
-        if(k<5){label.addView(TierLetter(a,k,40f,false),LinearLayout.LayoutParams(-2,a.d(48)))
-            // the longest name («Не понравились») shrinks to the label's width instead of being cut
-            label.addView(a.text(Tiers.names[k],Type.CAPTION,a.muted).apply{maxLines=1;gravity=Gravity.CENTER;setPadding(0,a.d(2),0,0)
+        setPadding(a.d(8),a.d(14),a.d(8),a.d(14));minimumHeight=a.d(100)
+        val label=a.column().apply{gravity=Gravity.CENTER_HORIZONTAL;clipChildren=false}
+        if(k<5){val room=16
+            val l=TierLetter(a,k,40f,false,room).also{letter=it}
+            label.addView(l,LinearLayout.LayoutParams(-2,a.d(48+2*room)).apply{setMargins(-a.d(room),-a.d(room),-a.d(room),-a.d(room))})
+            // the name takes the letter's own tone; the longest («Не понравились») shrinks to the label's width instead of being cut
+            label.addView(a.text(Tiers.names[k],Type.CAPTION,Tiers.tone(a,k).second).apply{maxLines=1;gravity=Gravity.CENTER;setPadding(0,a.d(2),0,0)
                 androidx.core.widget.TextViewCompat.setAutoSizeTextTypeUniformWithConfiguration(this,8,Type.CAPTION.toInt(),1,android.util.TypedValue.COMPLEX_UNIT_SP)},LinearLayout.LayoutParams(-1,-2))}
         addView(label,LayoutParams(a.d(84),-2))
-        addView(covers,LayoutParams(0,-2,1f).apply{marginStart=a.d(4)})
-        val (_,c2)=if(k<5)Tiers.tone(a,k) else (Palette.untiered to Palette.untiered)
-        val g=GradientDrawable(GradientDrawable.Orientation.LEFT_RIGHT,intArrayOf(Ui.alpha(c2,0x26),Ui.alpha(c2,0x0a),Ui.alpha(c2,0x05))).apply{cornerRadius=a.d(Radius.R20).toFloat();setStroke(a.d(1),Ui.alpha(c2,0x40))}
-        band=InsetDrawable(g,a.d(8),a.d(2),a.d(8),a.d(2)).apply{alpha=0};background=band
-        // after the background: it has padding of its own, which would replace this one (the covers sat 2 dp under the line and 26 above the next)
-        setPadding(a.d(8),a.d(14),a.d(8),a.d(14))}
+        addView(covers,LayoutParams(0,-2,1f).apply{marginStart=a.d(4)})}
+    /** The row under a lifted book: its letter lights up. */
     fun light(on:Boolean,motion:Boolean){if(on==lit)return;lit=on;invalidate()
-        if(!motion){band.alpha=if(on)255 else 0;return}
-        android.animation.ValueAnimator.ofInt(band.alpha,if(on)255 else 0).apply{duration=if(on)Motion.STANDARD else Motion.STANDARD;addUpdateListener{band.alpha=it.animatedValue as Int}}.start()}
+        val l=letter?:return;anim?.cancel()
+        if(!motion){l.shine=if(on)1f else 0f;return}
+        anim=android.animation.ValueAnimator.ofFloat(l.shine,if(on)1f else 0f).apply{duration=Motion.STANDARD;interpolator=MotionSpec.enter;addUpdateListener{l.shine=it.animatedValue as Float};start()}}
     override fun onDraw(c:Canvas){super.onDraw(c);if(k in 1..4&&!lit)c.drawRect(a.d(100).toFloat(),0f,(width-a.d(18)).toFloat(),a.d(1).toFloat(),hair)}
 }
 

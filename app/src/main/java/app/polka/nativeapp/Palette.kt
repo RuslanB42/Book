@@ -68,5 +68,4 @@ internal object Palette {
     fun tier(l:Boolean,k:Int):Pair<Int,Int> =if(l)when(k){0->c(0xffee5a4f) to c(0xffc9302a);1->c(0xffff9a3d) to c(0xffe06a0a);2->c(0xfff5c518) to c(0xffd09a00);3->c(0xff9ccc3a) to c(0xff6fa01a);else->c(0xff35c27a) to c(0xff12975a)}
         else when(k){0->c(0xffff8a80) to c(0xffff4d42);1->c(0xffffb066) to c(0xffff8a1f);2->c(0xffffdd55) to c(0xfff5bd0a);3->c(0xffc3e85a) to c(0xff8fd024);else->c(0xff5fe0a0) to c(0xff24c47c)}
     /** Not rated yet. */
-    val untiered=c(0xff8a8a90)
 }
