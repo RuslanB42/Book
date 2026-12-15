@@ -100,23 +100,22 @@ fun MainActivity.metadataEditor(book:JSONObject) {
             if(n!=null&&n !in chosen){added.add(n)
                 val c=chips[n]
                 if(c!=null)c.performClick() else{chosen.add(n);flow.haptic(act,Haptic.CONFIRM);refresh()}}}
+        // under the box: «Ещё N» and «Свой жанр»; they stand outside of it, so they go down and up with it
+        val footer=FlowRow(this,d(8),d(8),glideAll=true){!reducedMotion}
+        footer.addView(moreChip);footer.addView(own)
         refresh={
             val others=(Genres.listFor(comic)+Genres.custom(act,comic)+inLibrary+had+added).distinct().filter{it !in chosen}
                 .sortedWith(compareByDescending<String>{usage[it]?:0}.thenBy(collator){it})
             val first=if(chosen.isEmpty())12 else 8
             val tail=others.drop(first)
             if(tail.isEmpty())expanded=false
-            val list=ArrayList<View>();chosen.forEach{list.add(chipFor(it))}
+            val list=ArrayList<View>();chosen.forEach{list.add(chipFor(it))};others.forEach{list.add(chipFor(it))}
             val hidden=HashSet<View>();tail.forEach{hidden.add(chipFor(it))}
-            if(tail.isEmpty())others.forEach{list.add(chipFor(it))}
-            else{moreChip.text=if(expanded)"Свернуть" else "Ещё ${tail.size}"
-                if(expanded){others.forEach{list.add(chipFor(it))};list.add(moreChip)}
-                else{others.take(first).forEach{list.add(chipFor(it))};list.add(moreChip)}}
-            list.add(own)
-            // closed: «Свой жанр» stays beside «Ещё N» and the rest waits behind them, hidden
-            if(tail.isNotEmpty()&&!expanded)tail.forEach{list.add(chipFor(it))}
+            moreChip.visibility=if(tail.isEmpty())View.GONE else View.VISIBLE
+            if(tail.isNotEmpty())moreChip.text=if(expanded)"Свернуть" else "Ещё ${tail.size}"
             flow.arrange(list);fold.set(hidden,expanded,built&&!reducedMotion);built=true}
         cell.addView(fold,LinearLayout.LayoutParams(-1,-2).apply{topMargin=d(10)})
+        cell.addView(footer,LinearLayout.LayoutParams(-1,-2).apply{topMargin=d(8)})
         refresh();more.addView(cell)}
     divider(more);field(more,"lang","Язык","ru, en…");box.addView(more)
     gap()

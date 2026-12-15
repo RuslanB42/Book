@@ -66,27 +66,37 @@ internal class TapAway(a:MainActivity):LinearLayout(a){
 }
 
 /**
- * The genres' flow that folds: the chips in [hidden] are the ones that disappear when it is closed. It opens and closes on one
- * curve with the chips gliding to their places: the height follows, the hidden chips fade with it.
+ * The genres' flow that folds: the chips in [hidden] are the ones that show only when it is open. They do not move: the box
+ * grows over them, and they come in the way the app's menus do (fading in from a little below, out of a blur) while the
+ * height follows on the same curve; whatever stands under the box goes down with it.
  */
 internal class FoldBox(private val a:MainActivity,private val flow:FlowRow):ViewGroup(a){
     private var hidden:Set<View> = emptySet()
     private var open=false
     private var p=0f
     private var shown=-1;private var goal=-1
-    private var cached=-1
+    private val revealing=HashSet<View>()
     private var pAnim:ValueAnimator?=null;private var hAnim:ValueAnimator?=null
     init{clipChildren=true;clipToPadding=true;addView(flow)}
-    fun set(hide:Set<View>,wantOpen:Boolean,animate:Boolean){hidden=hide
+    /** [k] 0 → gone (a little low, blurred), 1 → in its place. */
+    private fun look(c:View,k:Float){c.alpha=k;c.translationY=a.d(8)*(1f-k)
+        if(android.os.Build.VERSION.SDK_INT>=31){val r=a.d(8)*(1f-k);c.setRenderEffect(if(r<.5f)null else android.graphics.RenderEffect.createBlurEffect(r,r,android.graphics.Shader.TileMode.DECAL))}}
+    fun set(hide:Set<View>,wantOpen:Boolean,animate:Boolean){
+        val becoming=if(animate&&!a.reducedMotion)hidden-hide else emptySet()
+        hidden=hide
+        becoming.forEach{v->revealing.add(v)
+            ValueAnimator.ofFloat(0f,1f).apply{duration=Motion.STANDARD;interpolator=MotionSpec.enter;addUpdateListener{look(v,it.animatedValue as Float)}
+                addListener(object:android.animation.AnimatorListenerAdapter(){override fun onAnimationEnd(an:android.animation.Animator){revealing.remove(v);look(v,1f)}});start()}}
         if(wantOpen!=open){open=wantOpen;val to=if(open)1f else 0f;pAnim?.cancel()
             if(!animate||a.reducedMotion||!isLaidOut)p=to
             else pAnim=ValueAnimator.ofFloat(p,to).apply{duration=Motion.EMPHASIS;interpolator=MotionSpec.enter;addUpdateListener{p=it.animatedValue as Float;fade();requestLayout()};start()}}
         fade();requestLayout()}
-    private fun fade(){for(i in 0 until flow.childCount){val c=flow.getChildAt(i);c.alpha=if(c in hidden)p else 1f}}
+    private fun fade(){for(i in 0 until flow.childCount){val c=flow.getChildAt(i)
+        if(c in hidden)look(c,p) else if(c !in revealing&&c.alpha!=1f)look(c,1f)}}
     override fun onMeasure(ws:Int,hs:Int){val w=MeasureSpec.getSize(ws)
         flow.measure(MeasureSpec.makeMeasureSpec(w,MeasureSpec.EXACTLY),MeasureSpec.makeMeasureSpec(0,MeasureSpec.UNSPECIFIED))
         val full=flow.measuredHeight
-        val folded=if(hidden.isEmpty())full else if(open)(if(cached>=0)cached else full) else flow.bottomOf(hidden,w).also{cached=it}
+        val folded=if(hidden.isEmpty())full else flow.bottomOf(hidden,w)
         val target=folded+((full-folded)*p).toInt()
         if(shown<0||!isLaidOut){shown=target;goal=target}
         else if(pAnim?.isRunning==true){hAnim?.cancel();shown=target;goal=target}
