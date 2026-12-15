@@ -100,7 +100,7 @@ fun MainActivity.metadataEditor(book:JSONObject) {
                     c.put("genresAuto",JSONArray(c.optJSONArray("genresAuto")?.strings().orEmpty().filter{it!=n}));work({library.save(c)}){publishBook(c)}}
                 refresh()}
             if(users.isEmpty())go() else confirm("Удалить жанр «$n»?","Он пропадёт и у других книг: ${users.size}."){go()}}
-        fun chipFor(n:String):ReviewChip=chips.getOrPut(n){ReviewChip(act,n,n in chosen){c->toggled(n,c)}.apply{mark=n in found
+        fun chipFor(n:String):ReviewChip=chips.getOrPut(n){ReviewChip(act,n,n in chosen){c->toggled(n,c)}.apply{under=Ui.card(light);mark=n in found
             if(n in Genres.custom(act,comic))onRemove={drop(n)}}}
         var tailN=0;var moreRef:TextView?=null
         val moreChip=GenreMore(this){fold.setOpen(!fold.isOpen,true);moreRef?.text=if(fold.isOpen)"Свернуть" else "Ещё $tailN"}

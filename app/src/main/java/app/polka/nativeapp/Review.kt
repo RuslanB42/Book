@@ -88,6 +88,8 @@ internal class ReviewChip(private val a:MainActivity,val label:String,selected:B
     /** A genre the app found by itself: a small spark before its name. */
     var mark=false
         set(v){field=v;requestLayout();invalidate()}
+    /** The colour of what the tag lies on: set, the tag is solid, so tags that glide past one another do not show through. */
+    var under=0
     private val spark=Path()
     private val dp=a.resources.displayMetrics.density
     private var p=if(selected)1f else 0f
@@ -119,6 +121,7 @@ internal class ReviewChip(private val a:MainActivity,val label:String,selected:B
         anim=ValueAnimator.ofFloat(p,to).apply{duration=Motion.STANDARD;interpolator=MotionSpec.enter;addUpdateListener{p=it.animatedValue as Float;invalidate()};start()}}
     override fun onDraw(c:Canvas){val h=height.toFloat();val r=h/2
         rect.set(0f,0f,width.toFloat(),h)
+        if(under!=0){fill.color=under;c.drawRoundRect(rect,r,r,fill)}
         fill.color=mix(restFill,a.fg,p);c.drawRoundRect(rect,r,r,fill)
         if(p<1f){line.color=restLine;line.alpha=(Color.alpha(restLine)*(1f-p)).toInt();rect.inset(line.strokeWidth/2,line.strokeWidth/2);c.drawRoundRect(rect,r,r,line)}
         text.color=mix(a.fg,onText,p)
