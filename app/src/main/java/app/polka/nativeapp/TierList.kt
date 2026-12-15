@@ -72,10 +72,12 @@ internal class SeriesFan(a:MainActivity,issues:List<JSONObject>,small:Boolean):F
 
 /** A tier letter: big serif, filled top to bottom with the tier's two tones and a soft glow of the same colour. */
 internal class TierLetter(private val a:MainActivity,private val k:Int,size:Float,private val glow:Boolean=true,private val room:Int=0):TextView(a){
-    /** How lit the letter is, 0..1: it grows a little and a soft glow of its own tone spreads round its outline (the view has [room] dp round it for that). */
+    /** How lit the letter is, 0..1: it grows a little and a glow of its own tone clings to its outline (the view has [room] dp round it for that). */
     var shine=0f
         set(v){field=v;val (_,c2)=Tiers.tone(a,k);scaleX=1f+.16f*v;scaleY=scaleX
-            setShadowLayer(if(v<=0f)0f else a.d(16)*v,0f,0f,if(v<=0f)0 else Ui.alpha(c2,((if(a.light)0xa0 else 0xd0)*v).toInt()))}
+            setShadowLayer(if(v<=0f)0f else a.d(6)*v,0f,0f,if(v<=0f)0 else Ui.alpha(c2,(0xff*v).toInt()))}
+    // lit, the letter is drawn twice: its tight shadow, a blur of the glyph itself, doubles and the glow hugs the strokes
+    override fun onDraw(c:Canvas){super.onDraw(c);if(shine>.01f)super.onDraw(c)}
     init{text=Tiers.letters[k];textSize=size;typeface=PolkaFonts.serif(a,true);includeFontPadding=false;gravity=Gravity.CENTER;if(room>0)setPadding(a.d(room),a.d(room),a.d(room),a.d(room))
         importantForAccessibility=IMPORTANT_FOR_ACCESSIBILITY_NO;setLayerType(LAYER_TYPE_SOFTWARE,null)
         // the gradient is drawn through the text colour's alpha: the theme's default text colour is see-through and faded the letters
@@ -123,7 +125,7 @@ internal class TierRow(private val a:MainActivity,val k:Int,val covers:FlowRow):
         val l=letter?:return;anim?.cancel()
         if(!motion){l.shine=if(on)1f else 0f;return}
         anim=android.animation.ValueAnimator.ofFloat(l.shine,if(on)1f else 0f).apply{duration=Motion.STANDARD;interpolator=MotionSpec.enter;addUpdateListener{l.shine=it.animatedValue as Float};start()}}
-    override fun onDraw(c:Canvas){super.onDraw(c);if(k in 1..4&&!lit)c.drawRect(a.d(100).toFloat(),0f,(width-a.d(18)).toFloat(),a.d(1).toFloat(),hair)}
+    override fun onDraw(c:Canvas){super.onDraw(c);if(k in 1..4)c.drawRect(a.d(100).toFloat(),0f,(width-a.d(18)).toFloat(),a.d(1).toFloat(),hair)}
 }
 
 /**
