@@ -206,28 +206,12 @@ internal class TierListOverlay(private val a:MainActivity,private val model:Read
     private fun cellSize(small:Boolean)=if(small)Pair(a.d(40),a.d(60)) else Pair(a.d(48),a.d(72))
     private fun sizeOf(b:JSONObject,small:Boolean)=if(Tiers.isSeries(b))SeriesFan.size(a,small) else cellSize(small)
     private fun tierOf(b:JSONObject)=Tiers.tierOf(a,b)
-    /** The series' sheet: its read issues with their numbers and stars, how many there are, the series' letter. */
+    /** The series' sheet: its name and its read issues in the library's grid. */
     private fun openSeries(item:JSONObject){val issues=Tiers.members[item.str("id")]?:return
-        val total=a.books.count{Tiers.seriesKey(it)==item.str("series")}
+        // only the series' name on top, then its read issues in the library's own grid (its columns, gaps, covers and captions)
         val box=a.column().apply{setPadding(a.d(20),a.d(4),a.d(20),a.d(12))}
-        val head=a.line().apply{gravity=Gravity.CENTER_VERTICAL}
-        head.addView(a.text("${total} ${if(total%100 in 11..14)"выпусков" else when(total%10){1->"выпуск";2,3,4->"выпуска";else->"выпусков"}}, прочитано ${issues.size}",Type.SECONDARY,a.muted),LinearLayout.LayoutParams(0,-2,1f))
-        tierOf(item).takeIf{it>=0}?.let{k->head.addView(TierLetter(a,k,34f,false),LinearLayout.LayoutParams(a.d(44),a.d(44)))}
-        box.addView(head,LinearLayout.LayoutParams(-1,-2))
-        var dialog:android.app.AlertDialog?=null
-        issues.chunked(4).forEach{chunk->val rowL=a.line().apply{gravity=Gravity.TOP}
-            chunk.forEach{b->val c=a.column().apply{gravity=Gravity.CENTER_HORIZONTAL}
-                val cover=FrameLayout(a)
-                cover.addView(CoverView(a,b,a.cover(b)).apply{isClickable=true;contentDescription=b.str("title");setOnClickListener{dialog?.dismiss();a.detail(b,this)};a.press(this)},FrameLayout.LayoutParams(-1,-1))
-                b.optDouble("seriesNo").takeIf{!it.isNaN()}?.let{n->cover.addView(a.text("#"+(if(n%1.0==0.0)n.toLong().toString() else n.toString()),Type.CAPTION,Ui.ON_PICTURE,true).apply{setPadding(a.d(6),a.d(1),a.d(6),a.d(1))
-                    background=GradientDrawable().apply{cornerRadius=a.d(9).toFloat();setColor(Ui.OVER_PICTURE)};elevation=a.d(2).toFloat()},FrameLayout.LayoutParams(-2,-2).apply{leftMargin=a.d(5);topMargin=a.d(5)})}
-                c.addView(cover,LinearLayout.LayoutParams(a.d(68),a.d(102)))
-                val h=Rating.halves(b)
-                c.addView(a.text(if(h>0)"★ ${Rating.text(h)}" else "",Type.CAPTION,StarRow.starYellow(a),true).apply{gravity=Gravity.CENTER},LinearLayout.LayoutParams(-1,a.d(20)).apply{topMargin=a.d(4)})
-                rowL.addView(c,LinearLayout.LayoutParams(0,-2,1f))}
-            repeat(4-chunk.size){rowL.addView(View(a),LinearLayout.LayoutParams(0,1,1f))}
-            box.addView(rowL,LinearLayout.LayoutParams(-1,-2).apply{topMargin=a.d(14)})}
-        dialog=a.dialog().setTitle(item.str("title")).setView(ScrollView(a).apply{addView(box)}).show()}
+        a.bookGrid(issues,box,false)
+        a.dialog().setTitle(item.str("title")).setView(ScrollView(a).apply{addView(box)}).show()}
 
     // ───── filters ─────
     private fun genresOf(b:JSONObject)=b.optJSONArray("genres")?.strings().orEmpty().mapNotNull{Genres.name(it)}.distinct()
