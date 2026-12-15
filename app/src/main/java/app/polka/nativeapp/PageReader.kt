@@ -123,11 +123,9 @@ internal class PageReader(private val a:MainActivity,override val book:JSONObjec
         setMode(mode,false)
         dialog.show()
         root.alpha=0f;root.animate().alpha(1f).setDuration(if(reduced)0 else MotionSpec.DARK_OUT).setInterpolator(MotionSpec.enter).start()
-        if(quiet){chrome=false;listOf(top,bottom).forEach{it.alpha=0f;it.visibility=View.INVISIBLE};root.post{top.translationY=-top.height.toFloat();bottom.translationY=bottom.height.toFloat()}}
-        else root.postDelayed({setChrome(false)},1400)
+        // as in the book reader the bars are not there when it opens: the page alone comes up, a tap brings them
+        chrome=false;listOf(top,bottom).forEach{it.alpha=0f;it.visibility=View.INVISIBLE};root.post{top.translationY=-top.height.toFloat();bottom.translationY=bottom.height.toFloat()}
     }
-    /** Opened from the end of the previous issue: the bars stay hidden, the page alone comes up. */
-    var quiet=false
     private fun close(){root.animate().alpha(0f).setDuration(if(reduced)0 else MotionSpec.DARK_IN).setInterpolator(MotionSpec.exit).withEndAction{dialog.dismiss()}.start()}
     private fun finish(){auto?.stop();root.removeCallbacks(heartbeat);val finished=finishOnClose();credit(finished);paused=true;if(a.pageReading===this){a.pageReading=null;a.readerTint=null};a.immersiveSheets=false;Ambience.stop(a);save(true);io.shutdownNow();source.close()
         if(finished)a.root.postDelayed({if(!a.isFinishing&&!a.isDestroyed)BookFinish(a,book){}.show()},300)}
@@ -313,14 +311,16 @@ internal class PageReader(private val a:MainActivity,override val book:JSONObjec
             listOf("Все","Закладки").forEachIndexed{k,l->seg.addView(a.text(l,Type.TEXT).apply{gravity=Gravity.CENTER;minHeight=a.d(38);a.press(this);setOnClickListener{seg.haptic(a,Haptic.SELECT);seg.choose(k);tint(k);onlyMarks=k==1;fill()}},LinearLayout.LayoutParams(0,-2,1f))}
             tint(0);box.addView(seg,LinearLayout.LayoutParams(-1,-2).apply{bottomMargin=a.d(16)});room-=a.d(38+16);tabsHeight=a.d(38+16)}
         val side=a.d(18)
-        val scroll=SheetScroll(a,panel.color,30,18).apply{isVerticalScrollBarEnabled=false;overScrollMode=View.OVER_SCROLL_NEVER;clipToPadding=false;setPadding(side,0,side,a.d(8));addView(grid)}
-        box.addView(scroll,LinearLayout.LayoutParams(-1,room.coerceAtLeast(a.d(200))).apply{leftMargin=-side;rightMargin=-side})
+        // the panel's foot (its gap and the gesture bar): the grid runs on through it to the screen's edge, as the book's contents do
+        val foot=panel.foot
+        val scroll=SheetScroll(a,panel.color,30,18).apply{isVerticalScrollBarEnabled=false;overScrollMode=View.OVER_SCROLL_NEVER;clipToPadding=false;setPadding(side,0,side,foot+a.d(8));addView(grid)}
+        box.addView(scroll,LinearLayout.LayoutParams(-1,room.coerceAtLeast(a.d(200))+foot).apply{leftMargin=-side;rightMargin=-side;bottomMargin=-foot})
         fill()
         // the grid opens at the page being read (a little of the row before it still showing above)
         here?.let{row->scroll.viewTreeObserver.addOnPreDrawListener(object:android.view.ViewTreeObserver.OnPreDrawListener{override fun onPreDraw():Boolean{
             if(row.height==0)return true;scroll.viewTreeObserver.removeOnPreDrawListener(this);scroll.scrollTo(0,(row.top-a.d(40)).coerceAtLeast(0));return true}})}
         // the grid takes the room the page has, below the segment, and grows when the page is opened to the whole reader
-        panel.open(ReaderPanel.Page("Страницы",box,scrolls=false,resize={h->scroll.layoutParams=scroll.layoutParams.apply{height=(h-tabsHeight).coerceAtLeast(a.d(200))};scroll.requestLayout()}))
+        panel.open(ReaderPanel.Page("Страницы",box,scrolls=false,resize={h->scroll.layoutParams=scroll.layoutParams.apply{height=(h-tabsHeight).coerceAtLeast(a.d(200))+foot};scroll.requestLayout()}))
     }
     /** «Оформление» for pictures: the reader's panel (brightness), the backdrop, how pages turn and how they fit. */
     /** «Оформление» in the bottom panel, built like the book reader's «Текст» (approved «Текст А»): the backdrop as
@@ -464,7 +464,9 @@ internal class PageReader(private val a:MainActivity,override val book:JSONObjec
         /** Starts turning toward the page on [side] of the screen (-1 left, +1 right); false when there is none. */
         private fun beginTurn(side:Int,y:Float,anchor:Float):Boolean{if(turning!=null||!has(side)||width<=0||height<=0)return false
             val t=page+(if(rtl)-side else side)
-            val v=PageCurlView(a,shot(page,true),shot(t,false),side,bgColor(),reduced).apply{style=turnStyle}
+            val v=PageCurlView(a,shot(page,true),shot(t,false),side,bgColor(),reduced).apply{style=turnStyle
+                // only the page turns: the backdrop above and below it (or at its sides) stays where it is
+                val here=fit(page).apply{offset(0f,-pan)};val there=fit(t);clip=RectF(here).apply{union(there);intersect(0f,0f,width.toFloat(),height.toFloat())}}
             turning=v;turnSide=side;anim?.cancel();shift=0f
             stage.addView(v,FrameLayout.LayoutParams(-1,-1));v.measure(MeasureSpec.makeMeasureSpec(width,MeasureSpec.EXACTLY),MeasureSpec.makeMeasureSpec(height,MeasureSpec.EXACTLY));v.layout(0,0,width,height)
             v.pose(0f,y,anchor);return true}

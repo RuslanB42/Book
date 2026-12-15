@@ -291,5 +291,5 @@ internal fun issueLabel(n:JSONObject):String=Regex("#\\s*\\d+").find(n.str("titl
     ?:n.optDouble("seriesNo",0.0).takeIf{it>0}?.let{"#"+(if(it%1.0==0.0)it.toInt().toString().padStart(2,'0') else it.toString())}?:"дальше"
 /** Opens a comic's issue straight in its reader, with the bars hidden (the cover it grew from is its first page). */
 internal fun openIssue(a:MainActivity,next:JSONObject){val fresh=a.books.firstOrNull{it.str("id")==next.str("id")}?:next
-    if(PageDocs.isDoc(fresh)&&PageDocs.dir(a,fresh).exists())try{PageReader(a,fresh.copyJson()).apply{quiet=true}.show();return}catch(_:Exception){}
+    if(PageDocs.isDoc(fresh)&&PageDocs.dir(a,fresh).exists())try{PageReader(a,fresh.copyJson()).show();return}catch(_:Exception){}
     a.openBook(fresh)}

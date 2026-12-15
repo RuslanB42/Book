@@ -57,8 +57,11 @@ internal class PageCurlView(context:Context,val sourceBitmap:Bitmap,val targetBi
     fun pose(p:Float,y:Float,anchor:Float=grabY){progress=p.coerceIn(0f,1f);touchY=y.coerceIn(0f,sourceBitmap.height.toFloat());grabY=anchor;anchorY=snapAnchor(anchor);invalidate()}
     /** Within ~30% of a corner the grab point is pulled into that corner (the classic diagonal curl); elsewhere it stays where the finger landed. */
     private fun snapAnchor(y:Float):Float{val h=sourceBitmap.height.toFloat();if(h<=0f)return y;val v=y.coerceIn(0f,h);val rel=v/h;val k=(1f-min(rel,1f-rel)/.3f).coerceIn(0f,1f);return v+((if(rel<.5f)0f else h)-v)*k*k}
-    override fun onDraw(c:Canvas){
-        super.onDraw(c);val w=sourceBitmap.width.toFloat();val h=sourceBitmap.height.toFloat();if(w<=0||h<=0)return
+    /** Where the sheet is: what lies outside it (the backdrop round a page that does not fill the screen) is not turned. */
+    var clip:RectF?=null
+    override fun onDraw(c:Canvas){c.save();clip?.let{c.clipRect(it)};paintTurn(c);c.restore()}
+    private fun paintTurn(c:Canvas){
+        val w=sourceBitmap.width.toFloat();val h=sourceBitmap.height.toFloat();if(w<=0||h<=0)return
         val p=progress;paint.reset();paint.isAntiAlias=true;paint.isFilterBitmap=true
         if(p<=.0001f){c.drawBitmap(sourceBitmap,0f,0f,paint);return}
         if(p>=.9999f){c.drawBitmap(targetBitmap,0f,0f,paint);return}
