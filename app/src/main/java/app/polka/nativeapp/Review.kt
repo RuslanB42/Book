@@ -34,7 +34,7 @@ internal object Reviews {
  * Wraps its children into rows. When a child moves to another row it glides there instead of jumping,
  * and the height follows on a short ease, so chips that grow or shrink never make the card snap.
  */
-internal class FlowRow(c:Context,private val hGap:Int,private val vGap:Int,private val glideAll:Boolean=false,private val stretch:Boolean=false,private val smooth:()->Boolean):ViewGroup(c){
+internal class FlowRow(c:Context,private val hGap:Int,private val vGap:Int,private val glideAll:Boolean=false,private val stretch:Boolean=false,private val animateHeight:Boolean=true,private val smooth:()->Boolean):ViewGroup(c){
     private var shownH=-1;private var targetH=-1;private var hAnim:ValueAnimator?=null
     private val spots=HashMap<View,Point>()
     init{clipChildren=false;clipToPadding=false}
@@ -56,7 +56,7 @@ internal class FlowRow(c:Context,private val hGap:Int,private val vGap:Int,priva
                 line.add(ch);x+=ch.measuredWidth+hGap}
             widen()}
         val h=place(maxW){_,_,_->}
-        if(shownH<0||!smooth()||!isLaidOut){hAnim?.cancel();shownH=h;targetH=h}
+        if(shownH<0||!smooth()||!isLaidOut||!animateHeight){hAnim?.cancel();shownH=h;targetH=h}
         else if(h!=targetH){targetH=h;val from=shownH;hAnim?.cancel()
             hAnim=ValueAnimator.ofInt(from,h).apply{duration=Motion.STANDARD;interpolator=MotionSpec.enter;addUpdateListener{shownH=it.animatedValue as Int;requestLayout()};start()}}
         setMeasuredDimension(maxW,shownH)}
@@ -69,6 +69,8 @@ internal class FlowRow(c:Context,private val hGap:Int,private val vGap:Int,priva
             spots[ch]=Point(x,y)}}
     override fun onViewRemoved(child:View){super.onViewRemoved(child);spots.remove(child)}
     fun reset(){hAnim?.cancel();shownH=-1;targetH=-1;spots.clear()}
+    /** The lowest edge of the children that are not in [skip], as they stand at this width (the children must have been measured). */
+    fun bottomOf(skip:Set<View>,maxW:Int):Int{var b=0;place(maxW){ch,_,y->if(ch !in skip)b=maxOf(b,y+ch.measuredHeight)};return b}
     /** The children in this order (a view not yet here is added, one not named is removed). The ones that stay keep their places, so those that move glide. */
     fun arrange(order:List<View>){val keep=order.toHashSet()
         for(i in childCount-1 downTo 0)if(getChildAt(i) !in keep)removeViewAt(i)

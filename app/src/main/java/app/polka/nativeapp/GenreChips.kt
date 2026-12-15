@@ -1,48 +1,97 @@
 package app.polka.nativeapp
 
+import android.animation.ValueAnimator
 import android.content.Context
 import android.graphics.drawable.GradientDrawable
 import android.view.Gravity
+import android.view.MotionEvent
 import android.view.View
 import android.view.ViewGroup
 import android.view.inputmethod.EditorInfo
 import android.view.inputmethod.InputMethodManager
 import android.widget.EditText
 import android.widget.FrameLayout
+import android.widget.LinearLayout
 import android.widget.TextView
 
-/** The pill of a tag in its resting look (the same as an unchosen genre): the fill and the thin edge of [ReviewChip]. */
-private fun pill(a:MainActivity,filled:Boolean)=GradientDrawable().apply{
+/** The pill of a tag in its resting look (the fill and the thin edge of an unchosen genre); [edge] and [width] for the one being edited. */
+private fun pill(a:MainActivity,filled:Boolean,edge:Int=Ui.press(a.light),width:Float=1f)=GradientDrawable().apply{
     if(filled)setColor(Ui.fill(a.light)) else setColor(android.graphics.Color.TRANSPARENT)
-    cornerRadius=a.d(17).toFloat();setStroke(a.d(1).coerceAtLeast(1),Ui.press(a.light))}
+    cornerRadius=a.d(17).toFloat();setStroke((a.resources.displayMetrics.density*width).toInt().coerceAtLeast(1),edge)}
 
-/** «Ещё 12» / «Свернуть» at the end of the genres: an outlined pill, not a genre. */
+/** «Ещё 12» / «Свернуть» next to the genres: an outlined pill, not a genre. */
 internal class GenreMore(private val a:MainActivity,private val tap:()->Unit):TextView(a){
-    init{gravity=Gravity.CENTER;textSize=Type.TEXT;typeface=PolkaFonts.sans(500);setTextColor(a.muted);minHeight=a.d(34);setPadding(a.d(14),0,a.d(14),0)
+    init{gravity=Gravity.CENTER;textSize=Type.TEXT;typeface=PolkaFonts.sans(500);setTextColor(a.muted);includeFontPadding=false;height=a.d(34);setPadding(a.d(14),0,a.d(14),0)
         background=pill(a,false);isClickable=true;isFocusable=true;a.press(this);setOnClickListener{haptic(a,Haptic.SELECT);tap()}}
 }
 
 /**
- * «Свой жанр»: a pill like the genres around it. A tap turns it into a field in the same place; the keyboard's «Готово»
- * puts the typed name in (the pill goes back to its label), and leaving it empty puts it back as it was.
+ * «Свой жанр»: a pill like the genres around it. A tap turns it into a field in the same place with a clear edge; the keyboard's
+ * «Готово», or a tap anywhere else, puts the typed name in (the pill goes back to its label); left empty it goes back as it was.
  */
 internal class OwnGenreChip(private val a:MainActivity,private val add:(String)->Unit):FrameLayout(a){
-    private val label=TextView(a).apply{text="+ Свой жанр";gravity=Gravity.CENTER;textSize=Type.TEXT;typeface=PolkaFonts.sans(500);setTextColor(a.muted);setPadding(a.d(14),0,a.d(14),0)}
-    private val field=EditText(a).apply{typeface=PolkaFonts.sans(500);textSize=Type.TEXT;setTextColor(a.fg);setHint("Название");setHintTextColor(Ui.alpha(a.muted,0x88));background=null
+    private val label=TextView(a).apply{text="+ Свой жанр";gravity=Gravity.CENTER;textSize=Type.TEXT;typeface=PolkaFonts.sans(500);setTextColor(a.muted);includeFontPadding=false;setPadding(a.d(14),0,a.d(14),0)}
+    private val field=EditText(a).apply{typeface=PolkaFonts.sans(500);textSize=Type.TEXT;setTextColor(a.fg);setHint("Название");setHintTextColor(Ui.alpha(a.muted,0x88));background=null;includeFontPadding=false
         setPadding(a.d(14),0,a.d(14),0);isSingleLine=true;gravity=Gravity.CENTER_VERTICAL;visibility=GONE
         imeOptions=EditorInfo.IME_ACTION_DONE or EditorInfo.IME_FLAG_NO_EXTRACT_UI
         inputType=android.text.InputType.TYPE_CLASS_TEXT or android.text.InputType.TYPE_TEXT_FLAG_CAP_SENTENCES}
     private var editing=false
-    init{minimumHeight=a.d(34);background=pill(a,true);isClickable=true;isFocusable=true;a.press(this)
+    init{background=pill(a,true);isClickable=true;isFocusable=true;a.press(this)
         addView(label,LayoutParams(-2,a.d(34),Gravity.CENTER));addView(field,LayoutParams(-1,a.d(34),Gravity.CENTER))
         setOnClickListener{if(!editing)open()}
-        field.setOnEditorActionListener{_,_,_->finish();true}
-        field.setOnFocusChangeListener{_,has->if(!has&&editing)finish()}}
+        field.setOnEditorActionListener{_,_,_->finish();true}}
     private fun width(w:Int){layoutParams=layoutParams?.apply{width=w};requestLayout()}
-    private fun open(){editing=true;label.visibility=GONE;field.visibility=VISIBLE;field.setText("");width(a.d(190))
+    private fun tapAway():TapAway?{var p=parent;while(p!=null&&p !is TapAway)p=p.parent;return p as? TapAway}
+    private fun open(){editing=true;label.visibility=GONE;field.visibility=VISIBLE;field.setText("");width(a.d(200))
+        background=pill(a,true,a.fg,1.5f)
+        tapAway()?.let{t->t.guard=this;t.away={finish()}}
         field.post{field.requestFocus();(a.getSystemService(Context.INPUT_METHOD_SERVICE) as InputMethodManager).showSoftInput(field,0)}}
-    private fun finish(){if(!editing)return;editing=false
-        val typed=field.text.toString();field.visibility=GONE;label.visibility=VISIBLE;width(ViewGroup.LayoutParams.WRAP_CONTENT)
+    fun finish(){if(!editing)return;editing=false
+        tapAway()?.let{t->t.guard=null;t.away=null}
+        val typed=field.text.toString();field.clearFocus();field.visibility=GONE;label.visibility=VISIBLE;width(ViewGroup.LayoutParams.WRAP_CONTENT);background=pill(a,true);a.press(this)
         (a.getSystemService(Context.INPUT_METHOD_SERVICE) as InputMethodManager).hideSoftInputFromWindow(field.windowToken,0)
         if(typed.isNotBlank())add(typed)}
+}
+
+/** A column that tells when a touch begins outside of [guard] (a field being edited), so the field can be finished first; the touch goes on as usual. */
+internal class TapAway(a:MainActivity):LinearLayout(a){
+    var guard:View?=null
+    var away:(()->Unit)?=null
+    init{orientation=VERTICAL}
+    override fun dispatchTouchEvent(e:MotionEvent):Boolean{
+        if(e.actionMasked==MotionEvent.ACTION_DOWN){val g=guard;val f=away
+            if(g!=null&&f!=null){val at=IntArray(2);g.getLocationOnScreen(at)
+                if(e.rawX<at[0]||e.rawX>at[0]+g.width||e.rawY<at[1]||e.rawY>at[1]+g.height)f()}}
+        return super.dispatchTouchEvent(e)}
+}
+
+/**
+ * The genres' flow that folds: the chips in [hidden] are the ones that disappear when it is closed. It opens and closes on one
+ * curve with the chips gliding to their places: the height follows, the hidden chips fade with it.
+ */
+internal class FoldBox(private val a:MainActivity,private val flow:FlowRow):ViewGroup(a){
+    private var hidden:Set<View> = emptySet()
+    private var open=false
+    private var p=0f
+    private var shown=-1;private var goal=-1
+    private var cached=-1
+    private var pAnim:ValueAnimator?=null;private var hAnim:ValueAnimator?=null
+    init{clipChildren=true;clipToPadding=true;addView(flow)}
+    fun set(hide:Set<View>,wantOpen:Boolean,animate:Boolean){hidden=hide
+        if(wantOpen!=open){open=wantOpen;val to=if(open)1f else 0f;pAnim?.cancel()
+            if(!animate||a.reducedMotion||!isLaidOut)p=to
+            else pAnim=ValueAnimator.ofFloat(p,to).apply{duration=Motion.EMPHASIS;interpolator=MotionSpec.enter;addUpdateListener{p=it.animatedValue as Float;fade();requestLayout()};start()}}
+        fade();requestLayout()}
+    private fun fade(){for(i in 0 until flow.childCount){val c=flow.getChildAt(i);c.alpha=if(c in hidden)p else 1f}}
+    override fun onMeasure(ws:Int,hs:Int){val w=MeasureSpec.getSize(ws)
+        flow.measure(MeasureSpec.makeMeasureSpec(w,MeasureSpec.EXACTLY),MeasureSpec.makeMeasureSpec(0,MeasureSpec.UNSPECIFIED))
+        val full=flow.measuredHeight
+        val folded=if(hidden.isEmpty())full else if(open)(if(cached>=0)cached else full) else flow.bottomOf(hidden,w).also{cached=it}
+        val target=folded+((full-folded)*p).toInt()
+        if(shown<0||!isLaidOut){shown=target;goal=target}
+        else if(pAnim?.isRunning==true){hAnim?.cancel();shown=target;goal=target}
+        else if(target!=goal){goal=target;val from=shown;hAnim?.cancel()
+            if(a.reducedMotion)shown=target else hAnim=ValueAnimator.ofInt(from,target).apply{duration=Motion.STANDARD;interpolator=MotionSpec.enter;addUpdateListener{shown=it.animatedValue as Int;requestLayout()};start()}}
+        setMeasuredDimension(w,shown)}
+    override fun onLayout(changed:Boolean,l:Int,t:Int,r:Int,b:Int){flow.layout(0,0,r-l,flow.measuredHeight)}
 }

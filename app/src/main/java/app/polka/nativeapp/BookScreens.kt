@@ -14,7 +14,7 @@ fun MainActivity.ratingStars(book:JSONObject,onChange:(Int)->Unit):View {
 }
 /** «Данные книги»: a live cover preview on top, grouped borderless fields on floating cards, one primary action. */
 fun MainActivity.metadataEditor(book:JSONObject) {
-    val box=column().apply{clipChildren=false;clipToPadding=false;setPadding(0,d(4),0,d(8))}; val fields=linkedMapOf<String,EditText>()
+    val box=TapAway(this).apply{clipChildren=false;clipToPadding=false;setPadding(0,d(4),0,d(8))}; val fields=linkedMapOf<String,EditText>()
     // The preview is a copy: typing changes the typeset cover instantly, nothing is stored until «Сохранить».
     val preview=book.copyJson()
     val coverBox=FrameLayout(this).apply{clipChildren=false;clipToPadding=false}
@@ -85,7 +85,8 @@ fun MainActivity.metadataEditor(book:JSONObject) {
         val inLibrary=books.filter{isComic(it)==comic}.flatMap{b->b.optJSONArray("genres")?.strings().orEmpty().mapNotNull{Genres.name(it)}}
         val usage=inLibrary.groupingBy{it}.eachCount()
         val added=LinkedHashSet<String>()
-        val flow=FlowRow(this,d(8),d(8),glideAll=true){!reducedMotion}
+        val flow=FlowRow(this,d(8),d(8),glideAll=true,animateHeight=false){!reducedMotion}
+        val fold=FoldBox(this,flow)
         val chips=HashMap<String,ReviewChip>()
         var expanded=false;var built=false
         var refresh:()->Unit={}
@@ -99,20 +100,23 @@ fun MainActivity.metadataEditor(book:JSONObject) {
             if(n!=null&&n !in chosen){added.add(n)
                 val c=chips[n]
                 if(c!=null)c.performClick() else{chosen.add(n);flow.haptic(act,Haptic.CONFIRM);refresh()}}}
-        fun order():List<View>{
+        refresh={
             val others=(Genres.listFor(comic)+Genres.custom(act,comic)+inLibrary+had+added).distinct().filter{it !in chosen}
                 .sortedWith(compareByDescending<String>{usage[it]?:0}.thenBy(collator){it})
             val first=if(chosen.isEmpty())12 else 8
-            val shown=if(expanded)others.size else minOf(first,others.size)
-            val list=ArrayList<View>();chosen.forEach{list.add(chipFor(it))};others.take(shown).forEach{list.add(chipFor(it))}
-            if(others.size>first){moreChip.text=if(expanded)"Свернуть" else "Ещё ${others.size-shown}";list.add(moreChip)}
-            list.add(own);return list}
-        refresh={val list=order();val now=(0 until flow.childCount).map{flow.getChildAt(it)};val gone=now.filter{it !in list}
-            fun place(){gone.forEach{it.alpha=1f};flow.arrange(list)
-                if(built&&!reducedMotion)list.filter{it !in now}.forEach{v->v.alpha=0f;v.animate().alpha(1f).setDuration(Motion.STANDARD).setInterpolator(MotionSpec.enter).start()}
-                built=true}
-            if(gone.isEmpty()||!built||reducedMotion)place() else{gone.forEach{it.animate().alpha(0f).setDuration(Motion.FAST).start()};flow.postDelayed({place()},Motion.FAST)}}
-        cell.addView(flow,LinearLayout.LayoutParams(-1,-2).apply{topMargin=d(10)})
+            val tail=others.drop(first)
+            if(tail.isEmpty())expanded=false
+            val list=ArrayList<View>();chosen.forEach{list.add(chipFor(it))}
+            val hidden=HashSet<View>();tail.forEach{hidden.add(chipFor(it))}
+            if(tail.isEmpty())others.forEach{list.add(chipFor(it))}
+            else{moreChip.text=if(expanded)"Свернуть" else "Ещё ${tail.size}"
+                if(expanded){others.forEach{list.add(chipFor(it))};list.add(moreChip)}
+                else{others.take(first).forEach{list.add(chipFor(it))};list.add(moreChip)}}
+            list.add(own)
+            // closed: «Свой жанр» stays beside «Ещё N» and the rest waits behind them, hidden
+            if(tail.isNotEmpty()&&!expanded)tail.forEach{list.add(chipFor(it))}
+            flow.arrange(list);fold.set(hidden,expanded,built&&!reducedMotion);built=true}
+        cell.addView(fold,LinearLayout.LayoutParams(-1,-2).apply{topMargin=d(10)})
         refresh();more.addView(cell)}
     divider(more);field(more,"lang","Язык","ru, en…");box.addView(more)
     gap()
