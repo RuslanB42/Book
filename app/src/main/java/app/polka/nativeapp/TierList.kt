@@ -46,10 +46,6 @@ internal object Tiers {
     /** Puts series [key] into tier [k] (-1: not rated) at place [pos] of its row. */
     fun place(a:MainActivity,key:String,k:Int?,pos:Double){val all=a.prefs.optJSONObject("seriesTiers")?:JSONObject().also{a.prefs.put("seriesTiers",it)}
         val e=all.optJSONObject(key)?:JSONObject().also{all.put(key,it)};if(k!=null)e.put("k",k);e.put("pos",pos)}
-    /** «8 книг, 3 серии комиксов». */
-    fun count(list:List<JSONObject>):String{val series=list.count{isSeries(it)};val books=list.size-series
-        val sw=if(series%100 in 11..14)"серий" else when(series%10){1->"серия";2,3,4->"серии";else->"серий"}
-        return when{series==0->MainActivity.countBooks(books);books==0->"$series $sw комиксов";else->"${MainActivity.countBooks(books)}, $series $sw комиксов"}}
 }
 
 /** A series in the tier list: the first read issue in front, the next two fanned behind it, quieter, and how many
@@ -148,7 +144,6 @@ internal class TierListOverlay(private val a:MainActivity,private val model:Read
     private var genre:String?=null
     private var filterButton:FrameLayout?=null
     private var menu:FrameLayout?=null
-    private val countText=a.text("",Type.TEXT,a.muted)
     private val rowsBox=a.column().apply{clipChildren=false;clipToPadding=false}
     private val rows=mutableListOf<TierRow>()
     private var closing=false
@@ -158,7 +153,12 @@ internal class TierListOverlay(private val a:MainActivity,private val model:Read
 
     private inner class Frame:FrameLayout(a){
         var lastX=0f;var lastY=0f;private var cancelled=false
-        override fun dispatchTouchEvent(e:MotionEvent):Boolean{lastX=e.x;lastY=e.y
+        /** The finger that lifted the cover: no other finger moves it or lets it go. */
+        var downId=-1
+        override fun dispatchTouchEvent(e:MotionEvent):Boolean{
+            // a new touch while a lift is still held means the old one lost its end: the book goes back, it is not put anywhere
+            if(e.actionMasked==MotionEvent.ACTION_DOWN){downId=e.getPointerId(0);if(drag?.scripted==false)cancelDrag()}
+            val pi=e.findPointerIndex(downId).takeIf{it>=0}?:0;lastX=e.getX(pi);lastY=e.getY(pi)
             if(drag!=null){if(!cancelled){cancelled=true;val c=MotionEvent.obtain(e).apply{action=MotionEvent.ACTION_CANCEL};super.dispatchTouchEvent(c);c.recycle()}
                 dragEvent(e);return true}
             cancelled=false;return super.dispatchTouchEvent(e)}
@@ -174,7 +174,7 @@ internal class TierListOverlay(private val a:MainActivity,private val model:Read
         val filters=round("sliders","Фильтры"){openFilters()};filterButton=filters
         bar.addView(filters,LinearLayout.LayoutParams(a.d(46),a.d(46)))
         col.addView(bar)
-        col.addView(countText.apply{setPadding(a.d(22),a.d(14),a.d(22),a.d(10))})
+        col.addView(View(a),LinearLayout.LayoutParams(-1,a.d(10)))
         page.addView(rowsBox)
         scroll.addView(page,ViewGroup.LayoutParams(-1,-2))
         col.addView(scroll,LinearLayout.LayoutParams(-1,0,1f))
@@ -277,7 +277,6 @@ internal class TierListOverlay(private val a:MainActivity,private val model:Read
     /** Lays the filtered books out: five rows and the tray of books without a rating. */
     private fun bind(animated:Boolean){
         val list=Tiers.group(a,filtered())
-        countText.text=Tiers.count(list)
         paintFilterButton()
         shown.clear();list.forEach{shown[it.str("id")]=tierOf(it)}
         fun build(){fill(rowsBox,list)}
@@ -303,7 +302,7 @@ internal class TierListOverlay(private val a:MainActivity,private val model:Read
     }
 
     // ───── dragging ─────
-    private class Drag(val book:JSONObject,val float:View,val hole:View,val dx:Float,val dy:Float,var row:TierRow,val from:Int){var scripted=false}
+    private class Drag(val book:JSONObject,val float:View,val hole:View,val dx:Float,val dy:Float,var row:TierRow,val from:Int,val homeX:Float,val homeY:Float,val scroll0:Int){var scripted=false}
     private var drag:Drag?=null
     private fun where(v:View):RectF{val l=IntArray(2);v.getLocationInWindow(l);val f=IntArray(2);frame.getLocationInWindow(f)
         val x=(l[0]-f[0]).toFloat();val y=(l[1]-f[1]).toFloat();return RectF(x,y,x+v.width,y+v.height)}
@@ -318,14 +317,24 @@ internal class TierListOverlay(private val a:MainActivity,private val model:Read
         val sc=if(row.k==5)1.45f else 1.2f
         if(motion)fl.animate().scaleX(sc).scaleY(sc).rotation(-4f).setDuration(Motion.FAST).setInterpolator(MotionSpec.enter).start() else {fl.scaleX=sc;fl.scaleY=sc}
         frame.haptic(a,Haptic.LIFT)
-        drag=Drag(b,fl,hole,frame.lastX-r.left,frame.lastY-r.top,row,row.k)
+        drag=Drag(b,fl,hole,frame.lastX-r.left,frame.lastY-r.top,row,row.k,r.left,r.top,scroll.scrollY)
         if(row.k<5)row.light(true,motion)
         frame.postOnAnimation(edgeScroll)
     }
     private fun dragEvent(e:MotionEvent){val d=drag?:return;if(d.scripted)return
+        val i=e.findPointerIndex(frame.downId)
         when(e.actionMasked){
-            MotionEvent.ACTION_MOVE->{d.float.translationX=e.x-d.dx;d.float.translationY=e.y-d.dy;aim(e.x,e.y)}
-            MotionEvent.ACTION_UP,MotionEvent.ACTION_CANCEL->drop()}}
+            MotionEvent.ACTION_MOVE->if(i>=0){val x=e.getX(i);val y=e.getY(i);d.float.translationX=x-d.dx;d.float.translationY=y-d.dy;aim(x,y)}
+            // only the finger that lifted the cover puts it down; a touch the system takes away (an edge gesture, a notification) puts nothing anywhere
+            MotionEvent.ACTION_POINTER_UP->if(e.getPointerId(e.actionIndex)==frame.downId)drop()
+            MotionEvent.ACTION_UP->drop()
+            MotionEvent.ACTION_CANCEL->cancelDrag()}}
+    /** The lift is called off: the cover goes back where it was lifted from and nothing is rated or moved. */
+    private fun cancelDrag(){val d=drag?:return;d.row.light(false,motion)
+        fun finish(){frame.removeView(d.float);if(drag===d)drag=null;bind(false)}
+        if(!motion){finish();return}
+        d.float.animate().translationX(d.homeX).translationY(d.homeY-(scroll.scrollY-d.scroll0)).scaleX(1f).scaleY(1f).rotation(0f)
+            .setDuration(Motion.STANDARD).setInterpolator(MotionSpec.enter).withEndAction{finish()}.start()}
     /** Finds the row under the finger and the place in it, and moves the empty place there. */
     private fun aim(x:Float,y:Float){val d=drag?:return
         val target=rows.firstOrNull{val r=where(if(it.k==5)it.parent as View else it);y>=r.top&&y<=r.bottom}?:return
