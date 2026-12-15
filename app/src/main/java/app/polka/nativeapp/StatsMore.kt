@@ -244,19 +244,19 @@ internal class EdgeLine(private val a:MainActivity,private val ink:Int,private v
 }
 
 /** A record's tile: a rounded square in the record's colour, deeper toward a corner, with a gloss (a soft light from the
- *  upper left, a bright thin edge along the top and a little shade at the bottom), a soft glow round it in the same colour,
+ *  upper left, a bright thin edge along the top and a little shade at the bottom), a soft glow that follows its outline in the same colour,
  *  and a line icon in a deep shade of that colour, pressed into the tile.
  *  The view is wider than the tile by [GLOW] on every side (the glow lives there), so its row takes it back with a negative margin. */
 internal class RecordTile(private val a:MainActivity,private val kind:String,private val color:Int):View(a){
-    private val p=Paint(Paint.ANTI_ALIAS_FLAG);private val box=RectF();private val edge=RectF()
-    init{importantForAccessibility=IMPORTANT_FOR_ACCESSIBILITY_NO}
+    private val p=Paint(Paint.ANTI_ALIAS_FLAG);private val glow=Paint(Paint.ANTI_ALIAS_FLAG);private val box=RectF();private val edge=RectF()
+    // a blur mask needs a software layer; the view is a few dozen dp, so it costs nothing
+    init{importantForAccessibility=IMPORTANT_FOR_ACCESSIBILITY_NO;setLayerType(LAYER_TYPE_SOFTWARE,null)}
     private fun shade(k:Float)=Color.rgb((Color.red(color)*k).toInt(),(Color.green(color)*k).toInt(),(Color.blue(color)*k).toInt())
-    override fun onDraw(c:Canvas){val d=a.resources.displayMetrics.density;val g=GLOW*d
+    override fun onDraw(c:Canvas){val d=a.resources.displayMetrics.density
         val cx=width/2f;val cy=height/2f;val half=22f*d;val w=2*half
-        // the glow: the colour, strongest at the tile and gone at the edge of the view
-        val peak=if(a.light)70 else 110
-        p.style=Paint.Style.FILL;p.shader=RadialGradient(cx,cy,half+g,intArrayOf(Ui.alpha(color,peak),Ui.alpha(color,peak/3),Ui.alpha(color,0)),floatArrayOf(.55f,.82f,1f),Shader.TileMode.CLAMP)
-        c.drawCircle(cx,cy,half+g,p)
+        // the glow: the tile's own shape, blurred, in the record's colour, so it follows the outline instead of a halo
+        glow.color=Ui.alpha(color,if(a.light)64 else 96);glow.maskFilter=BlurMaskFilter(8f*d,BlurMaskFilter.Blur.NORMAL)
+        box.set(cx-half,cy-half,cx+half,cy+half);c.drawRoundRect(box,14f*d,14f*d,glow)
         c.save();c.translate(cx-half,cy-half)
         box.set(0f,0f,w,w);val r=14f*d
         p.shader=LinearGradient(0f,0f,w*.7f,w,color,shade(.74f),Shader.TileMode.CLAMP);c.drawRoundRect(box,r,r,p)
