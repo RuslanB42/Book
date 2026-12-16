@@ -83,7 +83,6 @@ internal class StatsMore(private val data:JSONObject,private val books:List<JSON
         val issues=list.sortedWith(issueOrder)
         Series(issues.first().str("series").trim(),issues,issues.count{Library.status(it)=="done"},issues.sumOf{readMs(it)},
             issues.maxOf{maxOf(data.optJSONObject("books")?.optJSONObject(it.str("id"))?.optLong("last")?:0L,it.optLong("openedAt"))})}}
-    /** The series being read: the ones begun, the latest read first. */
     /** The series read the most (by time). */
     fun favouriteSeries():Series?=series.filter{it.ms>=10*60000L}.maxByOrNull{it.ms}
     /** Comics and manga (a manga reads from right to left), each's share of the time, when both are read. */
