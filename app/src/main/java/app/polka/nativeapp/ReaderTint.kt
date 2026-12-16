@@ -32,7 +32,7 @@ internal class ReaderTint(val page:Int,val ink:Int,val panel:Int,val card:Int,va
 }
 
 /** A reader's colours change in one move (approved: 400 ms, «Перемещение»): the page, the panel and everything in it
- *  are recoloured at once under a picture of how they were, which fades away; with «Меньше движения» in 150 ms. */
+ *  are recoloured at once under a picture of how they were, which fades away; with «Меньше анимаций» in 150 ms. */
 internal fun FrameLayout.crossfadeColours(a:MainActivity,change:()->Unit){
     if(width<=0||height<=0){change();return}
     val pic=runCatching{Bitmap.createBitmap(width,height,Bitmap.Config.ARGB_8888).also{draw(Canvas(it))}}.getOrNull()

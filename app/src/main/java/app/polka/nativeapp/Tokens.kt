@@ -128,7 +128,7 @@ internal object Size {
     fun row(a:MainActivity,least:Int=ROW,sp:Float=Type.BODY)=maxOf(a.d(least),(sp*a.resources.displayMetrics.scaledDensity*1.3f).toInt()+a.d(24))
 }
 
-/** Four durations (ms). With «Меньше движения» changes are a plain fade of [FAST]. */
+/** Four durations (ms). With «Меньше анимаций» changes are a plain fade of [FAST]. */
 internal object Motion {
     const val FAST=150L
     const val STANDARD=250L

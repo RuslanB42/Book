@@ -12,28 +12,26 @@ import kotlin.math.*
  * cards; a row opens the section as its own page with the same head. A new section is one entry of [SECTIONS] and one
  * branch of [settingsSectionBody].
  */
-private class Section(val key:String,val title:String,val icon:String,val tint:Int,val sub:String)
+private class Section(val key:String,val title:String,val icon:String,val tint:(Boolean)->Int,val sub:String)
 
 private val SECTIONS=listOf(
-    Section("look","Оформление","sunmax",0xff3478f6.toInt(),"Тема приложения"),
-    Section("reading","Чтение","book",0xffff9500.toInt(),"Огонёк и цель на год"),
-    Section("library","Библиотека","shelves",0xff34c759.toInt(),"Папка с книгами и жанры"),
-    Section("words","Слова","words",0xffaf52de.toInt(),"Изучение слов"),
-    Section("behaviour","Поведение","sliders",0xff30b0c7.toInt(),"Вибрация и движение"),
-    Section("backup","Резервные копии","download",0xff5856d6.toInt(),"Копии и восстановление"),
-    Section("about","О приложении","info",0xff8e8e93.toInt(),"Версия и лицензии"))
+    Section("look","Оформление","sunmax",Palette::blue,"Тема приложения"),
+    Section("reading","Чтение","book",Palette::orange,"Серия и цель на год"),
+    Section("library","Библиотека","shelves",Palette::mint,"Папка с книгами и жанры"),
+    Section("words","Словарь","dictionary",Palette::violet,"Изучение слов"),
+    Section("behaviour","Поведение","sliders",Palette::ice,"Вибрация и анимации"),
+    Section("backup","Резервные копии","download",Palette::rose,"Копии и восстановление"),
+    Section("about","О приложении","info",{l->if(l)0xff8a8a90.toInt() else 0xffa4a4ab.toInt()},"Версия и лицензии"))
 
 private val GROUPS=listOf(listOf("look","reading","library","words"),listOf("behaviour","backup"),listOf("about"))
 
-/** A rounded square in the colour of its section with the section's mark in white. */
-private class SectionTile(private val a:MainActivity,private val kind:String,private val tint:Int):View(a){
+/** The section's mark on the app's glossy tile (the same as the records'), in the colour of the section. */
+private class SectionTile(private val a:MainActivity,private val kind:String,private val tint:(Boolean)->Int):View(a){
     private val paint=Paint(Paint.ANTI_ALIAS_FLAG)
-    private val rect=RectF()
+    private val box=RectF();private val edge=RectF()
     init{importantForAccessibility=IMPORTANT_FOR_ACCESSIBILITY_NO}
-    override fun onDraw(c:Canvas){val d=a.resources.displayMetrics.density
-        paint.shader=LinearGradient(0f,0f,0f,height.toFloat(),android.animation.ArgbEvaluator().evaluate(.16f,tint,Color.WHITE) as Int,tint,Shader.TileMode.CLAMP)
-        rect.set(0f,0f,width.toFloat(),height.toFloat());c.drawRoundRect(rect,9*d,9*d,paint);paint.shader=null
-        val size=20f*d;c.save();c.translate((width-size)/2,(height-size)/2);c.scale(size/24f,size/24f);IosIcons.draw(c,kind,Color.WHITE);c.restore()}
+    override fun onDraw(c:Canvas){val d=a.resources.displayMetrics.density;val w=minOf(width,height).toFloat()
+        GlossTile.draw(c,paint,box,edge,d,w,w*.3f,tint(a.light),kind,w*.58f)}
 }
 
 fun MainActivity.settings(){settingsPage?.let{return};openSettingsPage(true)}
@@ -126,9 +124,9 @@ private fun MainActivity.settingsSectionBody(key:String,scroll:ScrollView,conten
             var stats=JSONObject()
             lateinit var flame:LinearLayout;lateinit var goal:LinearLayout;lateinit var flameValue:TextView;lateinit var goalValue:TextView
             fun refreshPlaques(){val model=ReadingStatistics(stats,books);val m=stats.optInt("goal",10);val t=model.target(year)
-                flameValue.text="$m мин в день";flame.contentDescription="Огонёк: $m минут в день"
+                flameValue.text="$m мин в день";flame.contentDescription="Серия: $m минут в день"
                 goalValue.text=if(t>0)MainActivity.countBooks(t) else "не задана";goal.contentDescription="Цель на $year: "+goalValue.text}
-            settingsRow("Огонёк",value="…"){numberSheet("Огонёк",stats.optInt("goal",10),1..240,listOf(10,15,20,30,45,60),{_->"минут в день, чтобы огонёк горел"}){v->stats.put("goal",v);updateStatistics{it.put("goal",v)};refreshPlaques()}}
+            settingsRow("Серия",value="…"){numberSheet("Серия",stats.optInt("goal",10),1..240,listOf(10,15,20,30,45,60),{_->"минут в день, чтобы серия продолжалась"}){v->stats.put("goal",v);updateStatistics{it.put("goal",v)};refreshPlaques()}}
                 .let{flame=it.first;flameValue=it.third!!}
             settingsRow("Цель на $year",value="…"){val model=ReadingStatistics(stats,books);val cur=model.target(year)
                 fun store(n:Int?){(stats.optJSONObject("annualGoals")?:JSONObject().also{stats.put("annualGoals",it)}).apply{if(n==null)remove("$year") else put("$year",n)};updateStatistics{changeAnnualGoal(it,year,n)};refreshPlaques()}
@@ -149,7 +147,7 @@ private fun MainActivity.settingsSectionBody(key:String,scroll:ScrollView,conten
             val newWords=settingsRow("Новых слов в день",value="${Words.newPerDay(this)}",chevron=false){val n=when(Words.newPerDay(this)){5->10;10->15;15->20;else->5};prefs.put("wordsNew",n);savePreferences();perDay?.text="$n"}
             perDay=newWords.third;settingsCard(content,listOf(newWords.first),18)}
         "behaviour"->settingsCard(content,listOf(sw("Вибрация",prefs.optBoolean("haptics",true)){on->prefs.put("haptics",on);savePreferences()},
-            sw("Меньше движения",prefs.str("motion")=="reduced"){on->prefs.put("motion",if(on)"reduced" else "full");savePreferences()}),18)
+            sw("Меньше анимаций",prefs.str("motion")=="reduced"){on->prefs.put("motion",if(on)"reduced" else "full");savePreferences()}),18)
         "backup"->{
             val time=getSharedPreferences("health",0).getLong("exportedAt",0)
             val last=if(time==0L)"копий ещё не было" else "последняя копия "+java.text.SimpleDateFormat("d MMMM, HH:mm",java.util.Locale("ru")).format(java.util.Date(time))

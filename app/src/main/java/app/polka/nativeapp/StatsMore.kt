@@ -251,29 +251,36 @@ internal class RecordTile(private val a:MainActivity,private val kind:String,pri
     private val p=Paint(Paint.ANTI_ALIAS_FLAG);private val glow=Paint(Paint.ANTI_ALIAS_FLAG);private val box=RectF();private val edge=RectF()
     // a blur mask needs a software layer; the view is a few dozen dp, so it costs nothing
     init{importantForAccessibility=IMPORTANT_FOR_ACCESSIBILITY_NO;setLayerType(LAYER_TYPE_SOFTWARE,null)}
-    private fun shade(k:Float)=Color.rgb((Color.red(color)*k).toInt(),(Color.green(color)*k).toInt(),(Color.blue(color)*k).toInt())
     override fun onDraw(c:Canvas){val d=a.resources.displayMetrics.density
+        val name=when(kind){"bolt"->"bolt";"hour"->"hourglass";else->"sheet"}
         val cx=width/2f;val cy=height/2f;val half=22f*d;val w=2*half
         // the glow: the tile's own shape, blurred, in the record's colour, so it follows the outline instead of a halo
         glow.color=Ui.alpha(color,if(a.light)64 else 96);glow.maskFilter=BlurMaskFilter(8f*d,BlurMaskFilter.Blur.NORMAL)
         box.set(cx-half,cy-half,cx+half,cy+half);c.drawRoundRect(box,14f*d,14f*d,glow)
-        c.save();c.translate(cx-half,cy-half)
-        box.set(0f,0f,w,w);val r=14f*d
-        p.shader=LinearGradient(0f,0f,w*.7f,w,color,shade(.74f),Shader.TileMode.CLAMP);c.drawRoundRect(box,r,r,p)
+        c.save();c.translate(cx-half,cy-half);GlossTile.draw(c,p,box,edge,d,w,14f*d,color,name,22f*d);c.restore()}
+    companion object{const val GLOW=10}
+}
+
+/** The app's glossy tile, shared by the records and the settings: the colour deepens towards the lower right, light pools in the upper left,
+ *  a thin bright rim runs along the top and the lower edge takes a little shade; the icon is a deep shade of the colour, pressed into it.
+ *  Drawn from the canvas origin, [size] square. */
+internal object GlossTile{
+    fun shade(color:Int,k:Float)=Color.rgb((Color.red(color)*k).toInt(),(Color.green(color)*k).toInt(),(Color.blue(color)*k).toInt())
+    fun draw(c:Canvas,p:Paint,box:RectF,edge:RectF,d:Float,size:Float,radius:Float,color:Int,icon:String,iconSize:Float){
+        val w=size;val r=radius
+        box.set(0f,0f,w,w);p.style=Paint.Style.FILL
+        p.shader=LinearGradient(0f,0f,w*.7f,w,color,shade(color,.74f),Shader.TileMode.CLAMP);c.drawRoundRect(box,r,r,p)
         // the light: a pool in the upper left that fades out before the middle
         p.shader=RadialGradient(w*.18f,w*.06f,w*.95f,intArrayOf(Color.argb(120,255,255,255),Color.argb(34,255,255,255),Color.argb(0,255,255,255)),floatArrayOf(0f,.45f,1f),Shader.TileMode.CLAMP);c.drawRoundRect(box,r,r,p)
         // the lower edge takes a little shade, so the tile has a body
         p.shader=LinearGradient(0f,w*.55f,0f,w,Color.argb(0,0,0,0),Color.argb(46,0,0,0),Shader.TileMode.CLAMP);c.drawRoundRect(box,r,r,p);p.shader=null
         // a thin bright rim, brightest at the top and gone by the bottom
         val s=1.1f*d;edge.set(s/2,s/2,w-s/2,w-s/2);p.style=Paint.Style.STROKE;p.strokeWidth=s
-        p.shader=LinearGradient(0f,0f,0f,w,Color.argb(150,255,255,255),Color.argb(0,255,255,255),Shader.TileMode.CLAMP);c.drawRoundRect(edge,r-s/2,r-s/2,p);p.shader=null
+        p.shader=LinearGradient(0f,0f,0f,w,Color.argb(150,255,255,255),Color.argb(0,255,255,255),Shader.TileMode.CLAMP);c.drawRoundRect(edge,r-s/2,r-s/2,p);p.shader=null;p.style=Paint.Style.FILL
         // the icon: a deep shade of the colour, with a faint light edge under it, as if pressed into the tile
-        val name=when(kind){"bolt"->"bolt";"hour"->"hourglass";else->"sheet"}
-        val z=22f*d/24f
-        c.save();c.translate(w/2f-12f*z,w/2f-12f*z+.9f*d);c.scale(z,z);IosIcons.draw(c,name,Color.argb(85,255,255,255));c.restore()
-        c.save();c.translate(w/2f-12f*z,w/2f-12f*z);c.scale(z,z);IosIcons.draw(c,name,shade(.36f));c.restore()
-        c.restore()}
-    companion object{const val GLOW=10}
+        val z=iconSize/24f
+        c.save();c.translate(w/2f-12f*z,w/2f-12f*z+.9f*d*iconSize/(22f*d));c.scale(z,z);IosIcons.draw(c,icon,Color.argb(85,255,255,255));c.restore()
+        c.save();c.translate(w/2f-12f*z,w/2f-12f*z);c.scale(z,z);IosIcons.draw(c,icon,shade(color,.36f));c.restore()}
 }
 
 /** The streak's week as one strip of seven segments (approved): lit, kept by a freeze, missed; today's fills up. */

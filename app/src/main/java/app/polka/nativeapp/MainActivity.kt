@@ -156,7 +156,7 @@ class MainActivity : Activity() {
         if(fresh?.optJSONObject("cover")?.str("__polkaBlob").isNullOrBlank()) publish() else requestCover(fresh!!) { publish() }
     }
     fun refreshProfile() { val data=profileStats ?: return; val y=(profileOverlay as? ScrollView)?.scrollY ?: 0; profileOverlay?.let { root.removeView(it) }; showProfile(data,profileRange,false); profileOverlay?.post { (profileOverlay as? ScrollView)?.scrollTo(0,y) } }
-    /** Less motion: the app's «Меньше движения», or the system's «Удалить анимацию» — whichever is on. */
+    /** Less motion: the app's «Меньше анимаций», or the system's «Удалить анимацию» — whichever is on. */
     val reducedMotion get()=prefs.str("motion")=="reduced"||!android.animation.ValueAnimator.areAnimatorsEnabled()
     var coverTarget:String?=null
     var coverEditorBook:JSONObject?=null
