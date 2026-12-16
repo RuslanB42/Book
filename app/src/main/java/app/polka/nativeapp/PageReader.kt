@@ -96,6 +96,8 @@ internal class PageReader(private val a:MainActivity,override val book:JSONObjec
     // the look: the backdrop round the page and how the page is fitted
     private val bgKey get()=a.prefs.str("comicBg","black")
     private fun bgColor()=ReaderTint.comic(bgKey).page
+    /** The back of a turned sheet is paper, whatever the backdrop is. */
+    private val PAPER=0xffeeeae2.toInt()
     private val lightBg get()=bgKey=="white"
     private fun ink()=ReaderTint.comic(bgKey).ink
     private fun mutedInk()=ReaderTint.comic(bgKey).ink2
@@ -422,7 +424,7 @@ internal class PageReader(private val a:MainActivity,override val book:JSONObjec
                     // the page turns as a sheet over the screen, following the finger (as in the book reader)
                     if(turning==null&&!refused){val side=if(dx>0)1 else -1;if(!beginTurn(side,e2.y,downY))refused=true}
                     // past the first or the last page the page only gives a little
-                    val v=turning;if(v!=null)v.pose((-(e2.x-downX)*turnSide/width).coerceIn(0f,1f),e2.y,downY) else{anim?.cancel();settled=false;shift-=dx*.3f;invalidate()}}
+                    val v=turning;if(v!=null)v.pose((-(e2.x-downX)*turnSide/v.width.coerceAtLeast(1)).coerceIn(0f,1f),e2.y-turnTop,downY-turnTop) else{anim?.cancel();settled=false;shift-=dx*.3f;invalidate()}}
                 else if(scale<=1.01f&&!scaler.isInProgress){anim?.cancel();settled=false
                     // past the first or the last page the page only gives a little, there is nothing to pull in
                     val edge=(shift-dx>0&&!has(-1))||(shift-dx<0&&!has(1));shift-=if(edge)dx*.3f else dx;invalidate()};return true}
@@ -455,21 +457,23 @@ internal class PageReader(private val a:MainActivity,override val book:JSONObjec
                 addListener(object:android.animation.AnimatorListenerAdapter(){override fun onAnimationEnd(x:android.animation.Animator){settled=true}});start()}}
         // ── a turn as in the book reader: the page and the one it turns to as two pictures of the screen, turned over it ──
         private val sheetTurn get()=turnStyle!="slide"
-        private var turning:PageCurlView?=null;private var turnSide=0;private var turnClock:ValueAnimator?=null
+        private var turning:PageCurlView?=null;private var turnSide=0;private var turnTop=0;private var turnClock:ValueAnimator?=null
         private var downX=0f;private var downY=0f;private var flingX=0f;private var refused=false
-        /** The screen with page [i] on it, as it is drawn. */
-        private fun shot(i:Int,panned:Boolean):Bitmap{val b=Bitmap.createBitmap(width,height,Bitmap.Config.ARGB_8888);val c=Canvas(b);c.drawColor(bgColor())
+        /** Page [i] as it is drawn, cut to the box [l],[t],[w]x[h] of the screen; what is not the page stays see-through. */
+        private fun shot(i:Int,panned:Boolean,l:Int,t:Int,w:Int,h:Int):Bitmap{val b=Bitmap.createBitmap(w,h,Bitmap.Config.ARGB_8888);val c=Canvas(b);c.translate(-l.toFloat(),-t.toFloat())
             val r=fit(i);if(panned)c.translate(0f,-pan)
             val pic=bitmap(i,width){};if(pic!=null)c.drawBitmap(pic,null,r,p) else{p.color=ReaderTint.comic(bgKey).panel;c.drawRect(r,p)};return b}
         /** Starts turning toward the page on [side] of the screen (-1 left, +1 right); false when there is none. */
         private fun beginTurn(side:Int,y:Float,anchor:Float):Boolean{if(turning!=null||!has(side)||width<=0||height<=0)return false
             val t=page+(if(rtl)-side else side)
-            val v=PageCurlView(a,shot(page,true),shot(t,false),side,bgColor(),reduced).apply{style=turnStyle
-                // only the page turns: the backdrop above and below it (or at its sides) stays where it is
-                val here=fit(page).apply{offset(0f,-pan)};val there=fit(t);clip=RectF(here).apply{union(there);intersect(0f,0f,width.toFloat(),height.toFloat())}}
-            turning=v;turnSide=side;anim?.cancel();shift=0f
-            stage.addView(v,FrameLayout.LayoutParams(-1,-1));v.measure(MeasureSpec.makeMeasureSpec(width,MeasureSpec.EXACTLY),MeasureSpec.makeMeasureSpec(height,MeasureSpec.EXACTLY));v.layout(0,0,width,height)
-            v.pose(0f,y,anchor);return true}
+            // only the page turns: the sheet is the page's own box (both pages', when they differ), and the backdrop round it stays where it is
+            val here=fit(page).apply{offset(0f,-pan)};val box=RectF(here).apply{union(fit(t));intersect(0f,0f,width.toFloat(),height.toFloat())}
+            val bl=kotlin.math.floor(box.left).toInt();val bt=kotlin.math.floor(box.top).toInt();val bw=kotlin.math.ceil(box.right).toInt()-bl;val bh=kotlin.math.ceil(box.bottom).toInt()-bt
+            if(bw<=0||bh<=0)return false
+            val v=PageCurlView(a,shot(page,true,bl,bt,bw,bh),shot(t,false,bl,bt,bw,bh),side,PAPER,reduced).apply{style=turnStyle}
+            turning=v;turnSide=side;turnTop=bt;anim?.cancel();shift=0f
+            stage.addView(v,FrameLayout.LayoutParams(bw,bh).apply{leftMargin=bl;topMargin=bt});v.measure(MeasureSpec.makeMeasureSpec(bw,MeasureSpec.EXACTLY),MeasureSpec.makeMeasureSpec(bh,MeasureSpec.EXACTLY));v.layout(bl,bt,bl+bw,bt+bh)
+            v.pose(0f,y-bt,anchor-bt);return true}
         /** Finishes the turn: the sheet goes on to the new page or falls back; [gesture] — let go by the finger, at [vx]. */
         private fun endTurn(commit:Boolean,vx:Float,gesture:Boolean=true){val v=turning?:return;turnClock?.cancel()
             fun done(){turnClock=null;if(commit)go(page+(if(rtl)-turnSide else turnSide),false);stage.removeView(v);turning=null;invalidate()}
@@ -496,7 +500,7 @@ internal class PageReader(private val a:MainActivity,override val book:JSONObjec
             val minY=minOf(0f,height-(r.top*scale+h));val maxY=maxOf(0f,-r.top*scale);py=py.coerceIn(minOf(minY,maxY),maxOf(minY,maxY))}
         /** The pictures last drawn for the pages around the current one (only these, so memory stays bounded). */
         private val held=HashMap<Int,Bitmap>()
-        override fun onDraw(c:Canvas){if(n==0)return;val target=(width*(if(scale>1f)scale.coerceAtMost(2.5f) else 1f)).toInt().coerceAtMost(2400)
+        override fun onDraw(c:Canvas){if(n==0||turning!=null)return;val target=(width*(if(scale>1f)scale.coerceAtMost(2.5f) else 1f)).toInt().coerceAtMost(2400)
             held.keys.retainAll{kotlin.math.abs(it-page)<=2}
             for(d in -1..1){val i=page+(if(rtl)-d else d);if(i<0||i>=n)continue;val x=shift+d*width
                 if(x<=-width||x>=width)continue

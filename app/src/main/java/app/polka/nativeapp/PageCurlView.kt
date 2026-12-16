@@ -40,8 +40,8 @@ internal class PageCurlView(context:Context,val sourceBitmap:Bitmap,val targetBi
     private val edge=Paint(Paint.ANTI_ALIAS_FLAG)
     private fun flat(c:Canvas,p:Float,w:Float,h:Float){val dir=if(direction>0)1f else -1f
         when(style){
-            // whole pixels and a paper-coloured ground, so no sliver of the real page underneath shows at the seam
-            "slide"->{c.drawColor(paper);val sx=Math.round(-dir*w*p).toFloat();c.drawBitmap(sourceBitmap,sx,0f,paint);c.drawBitmap(targetBitmap,sx+dir*w,0f,paint)}
+            // whole pixels, so no seam shows between the two pages
+            "slide"->{val sx=Math.round(-dir*w*p).toFloat();c.drawBitmap(sourceBitmap,sx,0f,paint);c.drawBitmap(targetBitmap,sx+dir*w,0f,paint)}
             "cover"->{c.drawBitmap(sourceBitmap,0f,0f,paint)
                 // the old page darkens a little under the arriving one, which casts a soft shadow on it
                 edge.shader=null;edge.color=Color.argb((70*p).toInt(),0,0,0);c.drawRect(0f,0f,w,h,edge)
@@ -54,14 +54,14 @@ internal class PageCurlView(context:Context,val sourceBitmap:Bitmap,val targetBi
     init { importantForAccessibility=IMPORTANT_FOR_ACCESSIBILITY_NO;isClickable=false;setWillNotDraw(false) }
     /** The raw grab point is kept and snapped once per pose, so animation frames that reuse it never drift it further into the corner. */
     private var grabY=sourceBitmap.height.toFloat()
-    fun pose(p:Float,y:Float,anchor:Float=grabY){progress=p.coerceIn(0f,1f);touchY=y.coerceIn(0f,sourceBitmap.height.toFloat());grabY=anchor;anchorY=snapAnchor(anchor);invalidate()}
+    private var posed=false
+    /** The finger's height is eased in, so a jitter of the finger does not swing the crease; the first pose takes it as it is. */
+    fun pose(p:Float,y:Float,anchor:Float=grabY){progress=p.coerceIn(0f,1f);val to=y.coerceIn(0f,sourceBitmap.height.toFloat())
+        touchY=if(posed)touchY+(to-touchY)*.4f else to;posed=true;grabY=anchor;anchorY=snapAnchor(anchor);invalidate()}
     /** Within ~30% of a corner the grab point is pulled into that corner (the classic diagonal curl); elsewhere it stays where the finger landed. */
     private fun snapAnchor(y:Float):Float{val h=sourceBitmap.height.toFloat();if(h<=0f)return y;val v=y.coerceIn(0f,h);val rel=v/h;val k=(1f-min(rel,1f-rel)/.3f).coerceIn(0f,1f);return v+((if(rel<.5f)0f else h)-v)*k*k}
-    /** Where the sheet is: what lies outside it (the backdrop round a page that does not fill the screen) is not turned. */
-    var clip:RectF?=null
-    override fun onDraw(c:Canvas){c.save();clip?.let{c.clipRect(it)};paintTurn(c);c.restore()}
-    private fun paintTurn(c:Canvas){
-        val w=sourceBitmap.width.toFloat();val h=sourceBitmap.height.toFloat();if(w<=0||h<=0)return
+    override fun onDraw(c:Canvas){
+        super.onDraw(c);val w=sourceBitmap.width.toFloat();val h=sourceBitmap.height.toFloat();if(w<=0||h<=0)return
         val p=progress;paint.reset();paint.isAntiAlias=true;paint.isFilterBitmap=true
         if(p<=.0001f){c.drawBitmap(sourceBitmap,0f,0f,paint);return}
         if(p>=.9999f){c.drawBitmap(targetBitmap,0f,0f,paint);return}
@@ -97,9 +97,10 @@ internal class PageCurlView(context:Context,val sourceBitmap:Bitmap,val targetBi
         // back side: translucent paper (the page beneath shows faintly through), with the ink seen mirrored through it
         val lightPaper=Color.luminance(paper)>.4
         // (alpha baked into the texture: a paint's alpha is not applied to meshes on every renderer)
+        // (the paper takes the sheet's own outline: where the sheet is see-through, so is its back)
         if(inkBack==null)inkBack=Bitmap.createBitmap(sheet.width,sheet.height,Bitmap.Config.ARGB_8888).also{b->val cv=Canvas(b)
-            cv.drawColor(paper or 0xff000000.toInt(),PorterDuff.Mode.SRC)
-            cv.drawBitmap(sheet,0f,0f,Paint(Paint.FILTER_BITMAP_FLAG).apply{alpha=if(lightPaper)0x1e else 0x2a})}
+            cv.drawBitmap(sheet,0f,0f,null);cv.drawColor(paper or 0xff000000.toInt(),PorterDuff.Mode.SRC_IN)
+            cv.drawBitmap(sheet,0f,0f,Paint(Paint.FILTER_BITMAP_FLAG).apply{alpha=if(lightPaper)0x1e else 0x2a;xfermode=PorterDuffXfermode(PorterDuff.Mode.SRC_ATOP)})}
         c.drawBitmapMesh(inkBack!!,COLS,ROWS,backMesh,0,backColors,0,paint)
         c.restore()
     }
