@@ -73,6 +73,8 @@ internal class PeriodPills(private val a:MainActivity,labels:List<String>,select
  *  would run into each other, the right one steps down under the title instead of being squeezed against it. */
 internal class HeadRow(private val a:MainActivity,private val left:View,private val right:View):ViewGroup(a){
     private val gap=a.d(16);private val drop=a.d(12)
+    /** Every card's head is this tall, so the titles of all the cards stand at the same height. */
+    private val tall=a.d(38)
     private var stacked=false
     init{addView(left);addView(right)}
     override fun onMeasure(ws:Int,hs:Int){val w=MeasureSpec.getSize(ws);val any=MeasureSpec.makeMeasureSpec(0,MeasureSpec.UNSPECIFIED)
@@ -80,7 +82,7 @@ internal class HeadRow(private val a:MainActivity,private val left:View,private 
         stacked=left.measuredWidth+gap+right.measuredWidth>w
         if(stacked){left.measure(MeasureSpec.makeMeasureSpec(w,MeasureSpec.AT_MOST),any);right.measure(MeasureSpec.makeMeasureSpec(w,MeasureSpec.AT_MOST),any)
             setMeasuredDimension(w,left.measuredHeight+drop+right.measuredHeight)}
-        else setMeasuredDimension(w,maxOf(left.measuredHeight,right.measuredHeight))}
+        else setMeasuredDimension(w,maxOf(left.measuredHeight,right.measuredHeight,tall))}
     override fun onLayout(changed:Boolean,l:Int,t:Int,r:Int,b:Int){val w=r-l;val h=b-t
         if(stacked){left.layout(0,0,left.measuredWidth,left.measuredHeight);val y=left.measuredHeight+drop;right.layout(0,y,right.measuredWidth,y+right.measuredHeight)}
         else{left.layout(0,(h-left.measuredHeight)/2,left.measuredWidth,(h-left.measuredHeight)/2+left.measuredHeight)

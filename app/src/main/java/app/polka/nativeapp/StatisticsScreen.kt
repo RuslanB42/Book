@@ -100,7 +100,7 @@ internal class StatisticsScreen(private val a:MainActivity,private val data:JSON
     /** The cards of the chosen kind; the streak is the same on both. */
     private fun cards(){section.removeAllViews();entrance.clear();kindSteps().forEach{it()}}
     /** The cards of the chosen kind (the streak first, the same for both but handed over with the rest), one by one so that they can be built a frame apart. */
-    private fun kindSteps():List<()->Unit> = if(comics)listOf({streak()},{speed()},{readingTime()},{series()},{comicTaste()},{comicRecords()},{tiers()}) else listOf({streak()},{speed()},{readingTime()},{books()},{taste()},{records()},{tiers()})
+    private fun kindSteps():List<()->Unit> = if(comics)listOf({streak()},{speed()},{readingTime()},{comicRecords()},{comicTaste()},{tiers()}) else listOf({streak()},{books()},{speed()},{readingTime()},{records()},{taste()},{tiers()})
     /** Books ⇄ comics: the same switch as the reader's (Оглавление / Блокнот / Поиск). */
     private fun kindSwitch():View{
         val box=SlidingSegment(a,if(comics)1 else 0,2,Ui.segTrack(light),Ui.segThumb(light),Radius.R24)
@@ -214,7 +214,7 @@ internal class StatisticsScreen(private val a:MainActivity,private val data:JSON
     /** A chart that is the floor of its card: it runs to the card's edges at the sides and the bottom. */
     private fun floorChart(box:LinearLayout,chart:View,top:Int=12){box.clipToOutline=true
         box.addView(chart,LinearLayout.LayoutParams(-1,a.d(124)).apply{topMargin=a.d(top);leftMargin=-a.d(18);rightMargin=-a.d(18);bottomMargin=-a.d(18)})}
-    private fun headRow(box:LinearLayout,title:String,right:View?){box.addView(if(right==null)kicker(title) else HeadRow(a,kicker(title),right),LinearLayout.LayoutParams(-1,-2))}
+    private fun headRow(box:LinearLayout,title:String,right:View?){box.addView(HeadRow(a,kicker(title),right?:View(a)),LinearLayout.LayoutParams(-1,-2))}
     private fun shortDate(d:LocalDate)=if(d==today)"сегодня" else d.format(DateTimeFormatter.ofPattern("EE, d MMMM",ru)).replace(".","")
 
     /** Speed (approved «Линия»): the number, a page's time in plain words, and the weeks as the card's floor; the
@@ -296,7 +296,7 @@ internal class StatisticsScreen(private val a:MainActivity,private val data:JSON
     private fun taste(){
         val author=more.favouriteAuthor();val genres=more.genres().filter{it.first!="Другое"};val decades=more.decadeCounts()
         if(author==null&&genres.isEmpty()&&decades.isEmpty())return
-        val box=surface();box.addView(kicker("Вкус"))
+        val box=surface();headRow(box,"Вкус",null)
         author?.let{au->space(box,16);val row=a.line().apply{gravity=Gravity.CENTER_VERTICAL}
             row.addView(AuthorPortrait(a,au.name,au.books.firstOrNull()?.str("title")),LinearLayout.LayoutParams(a.d(64),a.d(64)).apply{marginEnd=a.d(16)})
             val t=a.column();t.addView(label("Любимый автор",Type.SECONDARY));t.addView(a.text(au.name,Type.H2,a.fg,true,serif=true).apply{maxLines=2;ellipsize=android.text.TextUtils.TruncateAt.END;setPadding(0,a.d(3),0,0)})
@@ -328,33 +328,11 @@ internal class StatisticsScreen(private val a:MainActivity,private val data:JSON
         val shown=s.issues.take(3)
         shown.forEachIndexed{i,b->addView(CoverView(a,b,a.cover(b)),FrameLayout.LayoutParams(a.d(w),a.d(h)).apply{leftMargin=a.d(step*(shown.size-1-i));topMargin=a.d(i*2)})}
         importantForAccessibility=View.IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS}
-    /** «Серии» (approved): every series begun, the latest read first: its stack, its name, how many of the issues in the
-     *  library are read, as a line (a finished series in green with «дочитана»). */
-    private fun series(){
-        val list=more.seriesInProgress().take(5);if(list.isEmpty())return
-        val box=surface();box.addView(kicker("Серии"))
-        list.forEachIndexed{i,s->space(box,16)
-            val row=a.line().apply{gravity=Gravity.CENTER_VERTICAL}
-            row.addView(stack(s,36,54,9),LinearLayout.LayoutParams(a.d(54),a.d(58)).apply{marginEnd=a.d(14)})
-            val col=a.column();val top=a.line().apply{gravity=Gravity.CENTER_VERTICAL}
-            top.addView(a.text(s.name,Type.TITLE,a.fg,true,serif=true).apply{maxLines=1;ellipsize=android.text.TextUtils.TruncateAt.END},LinearLayout.LayoutParams(0,-2,1f))
-            val full=s.done>=s.issues.size
-            top.addView(if(full)a.line().apply{gravity=Gravity.CENTER_VERTICAL;addView(StatusIcon(a,"check",mint),LinearLayout.LayoutParams(a.d(13),a.d(13)).apply{marginEnd=a.d(4)});addView(label("дочитана",Type.SECONDARY,mint))}
-                else label("${s.done} из ${s.issues.size}",Type.SECONDARY),LinearLayout.LayoutParams(-2,-2).apply{marginStart=a.d(10)})
-            col.addView(top)
-            val bar=object:View(a){val p=Paint(Paint.ANTI_ALIAS_FLAG);override fun onDraw(c:Canvas){val r=height/2f;p.color=quiet;c.drawRoundRect(0f,0f,width.toFloat(),height.toFloat(),r,r,p)
-                p.color=if(full)mint else strong;c.drawRoundRect(0f,0f,width*s.done/max(1f,s.issues.size.toFloat()),height.toFloat(),r,r,p)}}
-            col.addView(bar,LinearLayout.LayoutParams(-1,a.d(4)).apply{topMargin=a.d(8)})
-            row.addView(col,LinearLayout.LayoutParams(0,-2,1f))
-            row.contentDescription="${s.name}: прочитано ${s.done} из ${s.issues.size}"
-            box.addView(row)}
-        add(box)
-    }
     /** «Вкус» of comics (approved): the favourite series, comics or manga, the pace. */
     private fun comicTaste(){
         val fav=more.favouriteSeries();val manga=more.mangaShare();val issue=more.issuePace();val page=more.pagePace()
         if(fav==null&&manga==null&&issue==null&&page==null)return
-        val box=surface();box.addView(kicker("Вкус"))
+        val box=surface();headRow(box,"Вкус",null)
         fav?.let{s->space(box,16);val row=a.line().apply{gravity=Gravity.CENTER_VERTICAL}
             row.addView(stack(s,40,60,10),LinearLayout.LayoutParams(a.d(64),a.d(66)).apply{marginEnd=a.d(16)})
             val t=a.column();t.addView(label("Любимая серия",Type.SECONDARY));t.addView(a.text(s.name,Type.H2,a.fg,true,serif=true).apply{maxLines=2;ellipsize=android.text.TextUtils.TruncateAt.END;setPadding(0,a.d(3),0,0)})
@@ -385,7 +363,7 @@ internal class StatisticsScreen(private val a:MainActivity,private val data:JSON
     private fun comicRecords(){
         val fast=more.fastestSeries();val sitting=more.longestSession();val day=more.bestIssueDay()
         if(fast==null&&sitting==null&&day==null)return
-        val box=surface();box.addView(kicker("Рекорды"))
+        val box=surface();headRow(box,"Рекорды",null)
         // a long title takes two lines, never cut in the middle of the first; the quiet line under it says how long it took
         fun row(lead:View,tint:Int,title:String,value:String,sub:String=""){space(box,16)
             // the tile's glow reaches past its 44 dp, so the rows and the card let it out
@@ -406,7 +384,7 @@ internal class StatisticsScreen(private val a:MainActivity,private val data:JSON
     private fun records(){
         val fast=more.fastestBook();val sitting=more.longestSession();val day=more.bestDay()
         if(fast==null&&sitting==null&&day==null)return
-        val box=surface();box.addView(kicker("Рекорды"))
+        val box=surface();headRow(box,"Рекорды",null)
         // a long title takes two lines, never cut in the middle of the first; the quiet line under it says how long it took
         fun row(lead:View,tint:Int,title:String,value:String,sub:String=""){space(box,16)
             // the tile's glow reaches past its 44 dp, so the rows and the card let it out
@@ -432,7 +410,7 @@ internal class StatisticsScreen(private val a:MainActivity,private val data:JSON
         goalYear=today.year
         fun bind(){box.removeAllViews()
             val list=yearBooks(model,data,today.year);val target=model.target(today.year)
-            val top=a.line().apply{gravity=Gravity.CENTER_VERTICAL}
+            val top=a.line().apply{gravity=Gravity.CENTER_VERTICAL;minimumHeight=a.d(38)}
             top.addView(kicker("Цель на год"),LinearLayout.LayoutParams(0,-2,1f))
             val expand=FrameLayout(a).apply{isClickable=true;contentDescription="Открыть цель на год";setOnClickListener{openRoad(box,years){bind()}}
                 background=GradientDrawable().apply{shape=GradientDrawable.OVAL;setColor(Ui.fill(light))}
@@ -474,7 +452,7 @@ internal class StatisticsScreen(private val a:MainActivity,private val data:JSON
         val box=surface(StarRow.starYellow(a),.86f,.1f,.8f)
         fun bind(){box.removeAllViews()
             val y=if(today.year in ys)today.year else ys.first()
-            val top=a.line().apply{gravity=Gravity.CENTER_VERTICAL}
+            val top=a.line().apply{gravity=Gravity.CENTER_VERTICAL;minimumHeight=a.d(38)}
             top.addView(kicker("Тир-лист"),LinearLayout.LayoutParams(0,-2,1f))
             // the same full-screen button as on «Цель на год»
             top.addView(FrameLayout(a).apply{isClickable=true;contentDescription="Открыть тир-лист";setOnClickListener{box.performClick()}
