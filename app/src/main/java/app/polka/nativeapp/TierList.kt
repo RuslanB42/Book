@@ -191,7 +191,9 @@ internal class TierListOverlay(private val a:MainActivity,private val model:Read
         if(Tiers.isSeries(b)){val issues=Tiers.members[b.str("id")].orEmpty()
             return SeriesFan(a,issues,small).apply{tag=b;contentDescription="${b.str("title")}, ${issues.size} вып.";isClickable=true;isLongClickable=true;if(small)alpha=.6f
                 setOnClickListener{if(tierOf(b)<0)placeMenu(this,b) else openSeries(b)};setOnLongClickListener{startDrag(this,b);true};a.press(this)}}
-        val cv=CoverView(a,b,a.cover(b)).apply{tag=b;contentDescription=b.str("title");isClickable=true;isLongClickable=true;if(small)alpha=.6f}
+        val cv=CoverView(a,b,a.cover(b)).apply{tag=b;contentDescription=b.str("title");isClickable=true;isLongClickable=true;if(small)alpha=.6f
+            // the read check is on the cover from the start, as in the library: it used to appear only once the book's sheet had been opened
+            readMark=Library.status(b)=="done"&&b.str("id") !in a.freshRead}
         cv.setOnClickListener{if(tierOf(b)<0)placeMenu(cv,b) else a.detail(b,cv)}
         cv.setOnLongClickListener{startDrag(cv,b);true}
         a.press(cv)
@@ -296,7 +298,7 @@ internal class TierListOverlay(private val a:MainActivity,private val model:Read
         val (w,h)=sizeOf(b,row.k==5)
         val hole=View(a)
         flow.removeView(cv);flow.addView(hole,idx,ViewGroup.LayoutParams(w,h))
-        val fl=(if(Tiers.isSeries(b))SeriesFan(a,Tiers.members[b.str("id")].orEmpty(),row.k==5) else CoverView(a,b,a.cover(b))).apply{elevation=a.d(16).toFloat();pivotX=r.width()/2;pivotY=r.height()/2}
+        val fl=(if(Tiers.isSeries(b))SeriesFan(a,Tiers.members[b.str("id")].orEmpty(),row.k==5) else CoverView(a,b,a.cover(b)).apply{readMark=Library.status(b)=="done"&&b.str("id") !in a.freshRead}).apply{elevation=a.d(16).toFloat();pivotX=r.width()/2;pivotY=r.height()/2}
         frame.addView(fl,FrameLayout.LayoutParams(r.width().toInt(),r.height().toInt()));fl.translationX=r.left;fl.translationY=r.top
         val sc=if(row.k==5)1.45f else 1.2f
         if(motion)fl.animate().scaleX(sc).scaleY(sc).rotation(-4f).setDuration(Motion.FAST).setInterpolator(MotionSpec.enter).start() else {fl.scaleX=sc;fl.scaleY=sc}
