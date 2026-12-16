@@ -96,8 +96,6 @@ internal class PageReader(private val a:MainActivity,override val book:JSONObjec
     // the look: the backdrop round the page and how the page is fitted
     private val bgKey get()=a.prefs.str("comicBg","black")
     private fun bgColor()=ReaderTint.comic(bgKey).page
-    /** The back of a turned sheet is paper, whatever the backdrop is. */
-    private val PAPER=0xffeeeae2.toInt()
     private val lightBg get()=bgKey=="white"
     private fun ink()=ReaderTint.comic(bgKey).ink
     private fun mutedInk()=ReaderTint.comic(bgKey).ink2
@@ -470,7 +468,7 @@ internal class PageReader(private val a:MainActivity,override val book:JSONObjec
             val here=fit(page).apply{offset(0f,-pan)};val box=RectF(here).apply{union(fit(t));intersect(0f,0f,width.toFloat(),height.toFloat())}
             val bl=kotlin.math.floor(box.left).toInt();val bt=kotlin.math.floor(box.top).toInt();val bw=kotlin.math.ceil(box.right).toInt()-bl;val bh=kotlin.math.ceil(box.bottom).toInt()-bt
             if(bw<=0||bh<=0)return false
-            val v=PageCurlView(a,shot(page,true,bl,bt,bw,bh),shot(t,false,bl,bt,bw,bh),side,PAPER,reduced).apply{style=turnStyle}
+            val v=PageCurlView(a,shot(page,true,bl,bt,bw,bh),shot(t,false,bl,bt,bw,bh),side,bgColor(),reduced).apply{style=turnStyle}
             turning=v;turnSide=side;turnTop=bt;anim?.cancel();shift=0f
             stage.addView(v,FrameLayout.LayoutParams(bw,bh).apply{leftMargin=bl;topMargin=bt});v.measure(MeasureSpec.makeMeasureSpec(bw,MeasureSpec.EXACTLY),MeasureSpec.makeMeasureSpec(bh,MeasureSpec.EXACTLY));v.layout(bl,bt,bl+bw,bt+bh)
             v.pose(0f,y-bt,anchor-bt);return true}
