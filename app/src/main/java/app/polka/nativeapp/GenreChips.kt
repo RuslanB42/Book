@@ -16,7 +16,7 @@ import android.widget.TextView
 
 /** The pill of a tag in its resting look (the fill and the thin edge of an unchosen genre); [edge] and [width] for the one being edited. */
 private fun pill(a:MainActivity,filled:Boolean,edge:Int=Ui.press(a.light),width:Float=1f,dashed:Boolean=false)=GradientDrawable().apply{
-    if(filled)setColor(Ui.control(a.light)) else setColor(android.graphics.Color.TRANSPARENT)
+    if(filled)setColor(Ui.pressed(a.light)) else setColor(android.graphics.Color.TRANSPARENT)
     val px=(a.resources.displayMetrics.density*width).toInt().coerceAtLeast(1)
     cornerRadius=a.d(18).toFloat();if(dashed)setStroke(px,edge,a.d(5).toFloat(),a.d(4).toFloat()) else setStroke(px,edge)}
 

@@ -88,7 +88,7 @@ internal class ReviewChip(private val a:MainActivity,val label:String,selected:B
     /** A genre the app found by itself: a small spark before its name. */
     var mark=false
         set(v){field=v;requestLayout();invalidate()}
-    /** The look of the library's filter chips (the genres in the data editor): an opaque control, no outline, a little taller; chosen, it is filled with the ink. */
+    /** The look of the library's filter chips (the genres in the data editor): an opaque chip a step above its card, no outline, a little taller; chosen, it is filled with the ink. */
     var control=false
         set(v){field=v;requestLayout();invalidate()}
     private val spark=Path()
@@ -100,7 +100,7 @@ internal class ReviewChip(private val a:MainActivity,val label:String,selected:B
     private val line=Paint(Paint.ANTI_ALIAS_FLAG).apply{style=Paint.Style.STROKE;strokeWidth=a.d(1).toFloat()}
     private val rect=RectF()
     private val w=text.measureText(label)
-    private val restFill get()=if(control)Ui.control(a.light) else Ui.fill(a.light)
+    private val restFill get()=if(control)Ui.pressed(a.light) else Ui.fill(a.light)
     private val restLine get()=Ui.press(a.light)
     private val onText get()=if(control)a.bg else if(a.light)Color.WHITE else Ui.sheet(false)
     private val reduced get()=a.reducedMotion
