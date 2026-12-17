@@ -88,8 +88,9 @@ internal class ReviewChip(private val a:MainActivity,val label:String,selected:B
     /** A genre the app found by itself: a small spark before its name. */
     var mark=false
         set(v){field=v;requestLayout();invalidate()}
-    /** The colour of what the tag lies on: set, the tag is solid, so tags that glide past one another do not show through. */
-    var under=0
+    /** The look of the library's filter chips (the genres in the data editor): an opaque control, no outline, a little taller; chosen, it is filled with the ink. */
+    var control=false
+        set(v){field=v;requestLayout();invalidate()}
     private val spark=Path()
     private val dp=a.resources.displayMetrics.density
     private var p=if(selected)1f else 0f
@@ -99,9 +100,9 @@ internal class ReviewChip(private val a:MainActivity,val label:String,selected:B
     private val line=Paint(Paint.ANTI_ALIAS_FLAG).apply{style=Paint.Style.STROKE;strokeWidth=a.d(1).toFloat()}
     private val rect=RectF()
     private val w=text.measureText(label)
-    private val restFill get()=Ui.fill(a.light)
+    private val restFill get()=if(control)Ui.control(a.light) else Ui.fill(a.light)
     private val restLine get()=Ui.press(a.light)
-    private val onText get()=if(a.light)Color.WHITE else Ui.sheet(false)
+    private val onText get()=if(control)a.bg else if(a.light)Color.WHITE else Ui.sheet(false)
     private val reduced get()=a.reducedMotion
     /** A genre of the reader's own carries a small cross at its end: a tap on it removes the genre. */
     var onRemove:(()->Unit)?=null
@@ -112,7 +113,7 @@ internal class ReviewChip(private val a:MainActivity,val label:String,selected:B
         setOnTouchListener{_,e->if(e.actionMasked==MotionEvent.ACTION_DOWN)downX=e.x;false}
         setOnClickListener{val r=onRemove;if(r!=null&&downX>width-a.d(34)){haptic(a,Haptic.CONFIRM);r()} else toggle()}}
     private fun mix(c1:Int,c2:Int,t:Float)=ArgbEvaluator().evaluate(t.coerceIn(0f,1f),c1,c2) as Int
-    override fun onMeasure(ws:Int,hs:Int)=setMeasuredDimension((w+a.d(28)+(if(mark)a.d(13) else 0)+(if(onRemove!=null)a.d(20) else 0)).toInt()+1,a.d(34))
+    override fun onMeasure(ws:Int,hs:Int)=setMeasuredDimension((w+a.d(if(control)30 else 28)+(if(mark)a.d(13) else 0)+(if(onRemove!=null)a.d(20) else 0)).toInt()+1,a.d(if(control)36 else 34))
     fun toggle(){selectedNow=!selectedNow;toggled(this)
         haptic(a,Haptic.SELECT)
         sendAccessibilityEvent(android.view.accessibility.AccessibilityEvent.TYPE_VIEW_CLICKED)
@@ -121,9 +122,8 @@ internal class ReviewChip(private val a:MainActivity,val label:String,selected:B
         anim=ValueAnimator.ofFloat(p,to).apply{duration=Motion.STANDARD;interpolator=MotionSpec.enter;addUpdateListener{p=it.animatedValue as Float;invalidate()};start()}}
     override fun onDraw(c:Canvas){val h=height.toFloat();val r=h/2
         rect.set(0f,0f,width.toFloat(),h)
-        if(under!=0){fill.color=under;c.drawRoundRect(rect,r,r,fill)}
         fill.color=mix(restFill,a.fg,p);c.drawRoundRect(rect,r,r,fill)
-        if(p<1f){line.color=restLine;line.alpha=(Color.alpha(restLine)*(1f-p)).toInt();rect.inset(line.strokeWidth/2,line.strokeWidth/2);c.drawRoundRect(rect,r,r,line)}
+        if(p<1f&&!control){line.color=restLine;line.alpha=(Color.alpha(restLine)*(1f-p)).toInt();rect.inset(line.strokeWidth/2,line.strokeWidth/2);c.drawRoundRect(rect,r,r,line)}
         text.color=mix(a.fg,onText,p)
         val shift=(if(mark)6.5f*dp else 0f)-(if(onRemove!=null)10f*dp else 0f)
         c.drawText(label,(width-w)/2f+shift,h/2-(text.fontMetrics.ascent+text.fontMetrics.descent)/2,text)

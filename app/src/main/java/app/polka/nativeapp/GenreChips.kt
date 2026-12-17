@@ -15,14 +15,15 @@ import android.widget.LinearLayout
 import android.widget.TextView
 
 /** The pill of a tag in its resting look (the fill and the thin edge of an unchosen genre); [edge] and [width] for the one being edited. */
-private fun pill(a:MainActivity,filled:Boolean,edge:Int=Ui.press(a.light),width:Float=1f)=GradientDrawable().apply{
-    if(filled)setColor(Ui.fill(a.light)) else setColor(android.graphics.Color.TRANSPARENT)
-    cornerRadius=a.d(17).toFloat();setStroke((a.resources.displayMetrics.density*width).toInt().coerceAtLeast(1),edge)}
+private fun pill(a:MainActivity,filled:Boolean,edge:Int=Ui.press(a.light),width:Float=1f,dashed:Boolean=false)=GradientDrawable().apply{
+    if(filled)setColor(Ui.control(a.light)) else setColor(android.graphics.Color.TRANSPARENT)
+    val px=(a.resources.displayMetrics.density*width).toInt().coerceAtLeast(1)
+    cornerRadius=a.d(18).toFloat();if(dashed)setStroke(px,edge,a.d(5).toFloat(),a.d(4).toFloat()) else setStroke(px,edge)}
 
-/** «Ещё 12» / «Свернуть» next to the genres: an outlined pill, not a genre. */
+/** «Ещё 12» / «Свернуть» next to the genres: a pill with a dashed edge, the height of a genre but not one. */
 internal class GenreMore(private val a:MainActivity,private val tap:()->Unit):TextView(a){
-    init{gravity=Gravity.CENTER;textSize=Type.TEXT;typeface=PolkaFonts.sans(500);setTextColor(a.muted);includeFontPadding=false;height=a.d(34);setPadding(a.d(14),0,a.d(14),0)
-        background=pill(a,false);isClickable=true;isFocusable=true;a.press(this);setOnClickListener{haptic(a,Haptic.SELECT);tap()}}
+    init{gravity=Gravity.CENTER;textSize=Type.TEXT;typeface=PolkaFonts.sans(500);setTextColor(a.muted);includeFontPadding=false;height=a.d(36);setPadding(a.d(15),0,a.d(15),0)
+        background=pill(a,false,dashed=true);isClickable=true;isFocusable=true;a.press(this);setOnClickListener{haptic(a,Haptic.SELECT);tap()}}
 }
 
 /**
@@ -30,14 +31,14 @@ internal class GenreMore(private val a:MainActivity,private val tap:()->Unit):Te
  * «Готово», or a tap anywhere else, puts the typed name in (the pill goes back to its label); left empty it goes back as it was.
  */
 internal class OwnGenreChip(private val a:MainActivity,private val add:(String)->Unit):FrameLayout(a){
-    private val label=TextView(a).apply{text="+ Свой жанр";gravity=Gravity.CENTER;textSize=Type.TEXT;typeface=PolkaFonts.sans(500);setTextColor(a.muted);includeFontPadding=false;setPadding(a.d(14),0,a.d(14),0)}
+    private val label=TextView(a).apply{text="+ Свой жанр";gravity=Gravity.CENTER;textSize=Type.TEXT;typeface=PolkaFonts.sans(500);setTextColor(a.muted);includeFontPadding=false;setPadding(a.d(15),0,a.d(15),0)}
     private val field=EditText(a).apply{typeface=PolkaFonts.sans(500);textSize=Type.TEXT;setTextColor(a.fg);setHint("Название");setHintTextColor(Ui.alpha(a.muted,0x88));background=null;includeFontPadding=false
         setPadding(a.d(14),0,a.d(14),0);isSingleLine=true;gravity=Gravity.CENTER_VERTICAL;visibility=GONE
         imeOptions=EditorInfo.IME_ACTION_DONE or EditorInfo.IME_FLAG_NO_EXTRACT_UI
         inputType=android.text.InputType.TYPE_CLASS_TEXT or android.text.InputType.TYPE_TEXT_FLAG_CAP_SENTENCES}
     private var editing=false
-    init{background=pill(a,true);isClickable=true;isFocusable=true;a.press(this)
-        addView(label,LayoutParams(-2,a.d(34),Gravity.CENTER));addView(field,LayoutParams(-1,a.d(34),Gravity.CENTER))
+    init{background=pill(a,false,dashed=true);isClickable=true;isFocusable=true;a.press(this)
+        addView(label,LayoutParams(-2,a.d(36),Gravity.CENTER));addView(field,LayoutParams(-1,a.d(36),Gravity.CENTER))
         setOnClickListener{if(!editing)open()}
         field.setOnEditorActionListener{_,_,_->finish();true}}
     private fun width(w:Int){layoutParams=layoutParams?.apply{width=w};requestLayout()}
@@ -48,7 +49,7 @@ internal class OwnGenreChip(private val a:MainActivity,private val add:(String)-
         field.post{field.requestFocus();(a.getSystemService(Context.INPUT_METHOD_SERVICE) as InputMethodManager).showSoftInput(field,0)}}
     fun finish(){if(!editing)return;editing=false
         tapAway()?.let{t->t.guard=null;t.away=null}
-        val typed=field.text.toString();field.clearFocus();field.visibility=GONE;label.visibility=VISIBLE;width(ViewGroup.LayoutParams.WRAP_CONTENT);background=pill(a,true);a.press(this)
+        val typed=field.text.toString();field.clearFocus();field.visibility=GONE;label.visibility=VISIBLE;width(ViewGroup.LayoutParams.WRAP_CONTENT);background=pill(a,false,dashed=true);a.press(this)
         (a.getSystemService(Context.INPUT_METHOD_SERVICE) as InputMethodManager).hideSoftInputFromWindow(field.windowToken,0)
         if(typed.isNotBlank())add(typed)}
 }

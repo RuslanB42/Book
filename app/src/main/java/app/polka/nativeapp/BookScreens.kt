@@ -80,7 +80,8 @@ fun MainActivity.metadataEditor(book:JSONObject) {
     val had=raw.mapNotNull{Genres.name(it)}.distinct()
     val found=book.optJSONArray("genresAuto")?.strings().orEmpty().toSet()
     val chosen=had.toMutableList()
-    run{val act=this;val cell=column().apply{setPadding(0,d(10),0,d(14))};cell.addView(text("Жанры",Type.CAPTION,muted))
+    // the genres stand on the page itself, as the chips under the library's search do: the label over them, no card
+    run{val act=this;val cell=column().apply{setPadding(d(4),0,d(4),0)};cell.addView(text("Жанры",Type.CAPTION,muted))
         val collator=java.text.Collator.getInstance(java.util.Locale("ru"))
         val inLibrary=books.filter{isComic(it)==comic}.flatMap{b->b.optJSONArray("genres")?.strings().orEmpty().mapNotNull{Genres.name(it)}}
         val usage=inLibrary.groupingBy{it}.eachCount()
@@ -100,7 +101,7 @@ fun MainActivity.metadataEditor(book:JSONObject) {
                     c.put("genresAuto",JSONArray(c.optJSONArray("genresAuto")?.strings().orEmpty().filter{it!=n}));work({library.save(c)}){publishBook(c)}}
                 refresh()}
             if(users.isEmpty())go() else confirm("Удалить жанр «$n»?","Он пропадёт и у других книг: ${users.size}."){go()}}
-        fun chipFor(n:String):ReviewChip=chips.getOrPut(n){ReviewChip(act,n,n in chosen){c->toggled(n,c)}.apply{under=Ui.card(light);mark=n in found
+        fun chipFor(n:String):ReviewChip=chips.getOrPut(n){ReviewChip(act,n,n in chosen){c->toggled(n,c)}.apply{control=true;mark=n in found
             if(n in Genres.custom(act,comic))onRemove={drop(n)}}}
         var tailN=0;var moreRef:TextView?=null
         val moreChip=GenreMore(this){fold.setOpen(!fold.isOpen,true);moreRef?.text=if(fold.isOpen)"Свернуть" else "Ещё $tailN"}
@@ -123,8 +124,8 @@ fun MainActivity.metadataEditor(book:JSONObject) {
             flow.arrange(list);fold.refreshed(built&&!reducedMotion);built=true}
         cell.addView(fold,LinearLayout.LayoutParams(-1,-2).apply{topMargin=d(10)})
         cell.addView(footer,LinearLayout.LayoutParams(-1,-2).apply{topMargin=d(8)})
-        refresh();more.addView(cell)}
-    divider(more);field(more,"lang","Язык","ru, en…");box.addView(more)
+        refresh();box.addView(cell,LinearLayout.LayoutParams(-1,-2));gap()}
+    field(more,"lang","Язык","ru, en…");box.addView(more)
     gap()
     val about=card();field(about,"annotation","Аннотация","О чём эта книга",true);box.addView(about)
     val error=text("",Type.SECONDARY,Ui.danger(light)).apply{visibility=View.GONE;setPadding(d(4),d(10),0,0)}; box.addView(error)
