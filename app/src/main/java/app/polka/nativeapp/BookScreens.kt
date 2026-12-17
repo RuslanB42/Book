@@ -146,10 +146,13 @@ fun MainActivity.metadataEditor(book:JSONObject) {
     head.addView(text("Данные книги",Type.H1,fg,true,serif=true).apply{gravity=Gravity.CENTER;maxLines=1},LinearLayout.LayoutParams(0,-2,1f))
     head.addView(View(this),LinearLayout.LayoutParams(d(46),d(46)))
     val foot=column().apply{setBackgroundColor(bg)}
-    foot.addView(View(this).apply{setBackgroundColor(Ui.line(light))},LinearLayout.LayoutParams(-1,1))
-    foot.addView(save,LinearLayout.LayoutParams(-1,d(52)).apply{topMargin=d(10);leftMargin=d(16+extra);rightMargin=d(16+extra)})
-    val page=column().apply{setBackgroundColor(bg);elevation=d(24).toFloat();isClickable=true}
-    page.addView(head,LinearLayout.LayoutParams(-1,-2));page.addView(scroll,LinearLayout.LayoutParams(-1,0,1f));page.addView(foot,LinearLayout.LayoutParams(-1,-2))
+    foot.addView(save,LinearLayout.LayoutParams(-1,d(52)).apply{topMargin=d(4);leftMargin=d(16+extra);rightMargin=d(16+extra)})
+    // the fields fade into the pinned bar instead of being cut off by an edge
+    val body=FrameLayout(this).apply{addView(scroll,FrameLayout.LayoutParams(-1,-1))
+        addView(View(context).apply{background=android.graphics.drawable.GradientDrawable(android.graphics.drawable.GradientDrawable.Orientation.TOP_BOTTOM,intArrayOf(bg and 0x00ffffff,bg))},FrameLayout.LayoutParams(-1,d(28),Gravity.BOTTOM))}
+    // above the book's sheet (its elevation is 40 dp), which stays under the page when the editor is opened from it
+    val page=column().apply{setBackgroundColor(bg);elevation=d(64).toFloat();isClickable=true}
+    page.addView(head,LinearLayout.LayoutParams(-1,-2));page.addView(body,LinearLayout.LayoutParams(-1,0,1f));page.addView(foot,LinearLayout.LayoutParams(-1,-2))
     // the keyboard lifts the pinned button with it, and the fields scroll into the room that is left
     followInsets(page){i->page.setPadding(i.left,i.top+d(8),i.right,0);box.setPadding(d(16+extra),d(4),d(16+extra),d(20));foot.setPadding(0,0,0,d(10)+i.bottom)}
     root.addView(page,FrameLayout.LayoutParams(-1,-1));metaPage=page
