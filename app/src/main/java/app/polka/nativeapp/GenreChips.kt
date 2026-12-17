@@ -21,9 +21,9 @@ private fun pill(a:MainActivity,filled:Boolean,edge:Int=Ui.alpha(a.muted,0x70),w
 
 /** «Ещё 12» / «Свернуть» after the genres: a plate like the library's filter chips («Статус ⌄»): a chevron after the name, which turns over as the list opens. */
 internal class GenreMore(private val a:MainActivity,private val tap:()->Unit):LinearLayout(a){
-    private val label=a.text("",Type.TEXT,a.fg).apply{typeface=PolkaFonts.sans(500);includeFontPadding=false}
-    private val chevron=IconView(a,"chevdown",a.muted)
-    init{orientation=HORIZONTAL;gravity=Gravity.CENTER_VERTICAL;minimumHeight=a.d(36);setPadding(a.d(15),0,a.d(10),0);background=pill(a,true,android.graphics.Color.TRANSPARENT)
+    private val label=a.text("",Type.TEXT,a.muted).apply{typeface=PolkaFonts.sans(500);includeFontPadding=false}
+    private val chevron=IconView(a,"chevdown",Ui.alpha(a.muted,0xaa))
+    init{orientation=HORIZONTAL;gravity=Gravity.CENTER_VERTICAL;minimumHeight=a.d(36);setPadding(a.d(15),0,a.d(10),0);background=GradientDrawable().apply{setColor(Ui.fill(a.light));cornerRadius=a.d(18).toFloat()}
         addView(label);addView(chevron,LayoutParams(a.d(16),a.d(16)).apply{marginStart=a.d(4)})
         isClickable=true;isFocusable=true;a.press(this);setOnClickListener{haptic(a,Haptic.SELECT);tap()}}
     /** [n] genres are held back; [open]: they are all in view. */
@@ -36,26 +36,49 @@ internal class GenreMore(private val a:MainActivity,private val tap:()->Unit):Li
  * «Готово», or a tap anywhere else, puts the typed name in (the pill goes back to its label); left empty it goes back as it was.
  */
 internal class OwnGenreChip(private val a:MainActivity,private val add:(String)->Unit):FrameLayout(a){
-    private val label=TextView(a).apply{text="+ Свой жанр";gravity=Gravity.CENTER;textSize=Type.TEXT;typeface=PolkaFonts.sans(500);setTextColor(a.fg);includeFontPadding=false;setPadding(a.d(15),0,a.d(15),0)}
+    private val label=TextView(a).apply{text="+ Свой жанр";gravity=Gravity.CENTER_VERTICAL;textSize=Type.TEXT;typeface=PolkaFonts.sans(500);setTextColor(a.fg);includeFontPadding=false;setPadding(a.d(15),0,a.d(15),0)}
     private val field=EditText(a).apply{typeface=PolkaFonts.sans(500);textSize=Type.TEXT;setTextColor(a.fg);setHint("Название");setHintTextColor(Ui.alpha(a.muted,0x88));background=null;includeFontPadding=false
-        setPadding(a.d(14),0,a.d(14),0);isSingleLine=true;gravity=Gravity.CENTER_VERTICAL;visibility=GONE
+        setPadding(a.d(15),0,a.d(15),0);isSingleLine=true;gravity=Gravity.CENTER_VERTICAL;visibility=GONE;alpha=0f
         imeOptions=EditorInfo.IME_ACTION_DONE or EditorInfo.IME_FLAG_NO_EXTRACT_UI
         inputType=android.text.InputType.TYPE_CLASS_TEXT or android.text.InputType.TYPE_TEXT_FLAG_CAP_SENTENCES}
+    /** One outline for the whole life of the pill: it only gets a little brighter and thicker while a name is typed, it is never swapped for another. */
+    private val ring=GradientDrawable().apply{setColor(android.graphics.Color.TRANSPARENT);cornerRadius=a.d(18).toFloat()}
     private var editing=false
-    init{background=pill(a,false);isClickable=true;isFocusable=true;a.press(this)
-        addView(label,LayoutParams(-2,a.d(36),Gravity.CENTER));addView(field,LayoutParams(-1,a.d(36),Gravity.CENTER))
-        setOnClickListener{if(!editing)open()}
+    /** 0 = the pill at rest, 1 = the field open. */
+    private var open=0f
+    private var morph:ValueAnimator?=null
+    init{background=ring;paint(0f);isClickable=true;isFocusable=true;a.press(this)
+        addView(label,LayoutParams(-2,a.d(36),Gravity.CENTER_VERTICAL));addView(field,LayoutParams(-1,a.d(36),Gravity.CENTER_VERTICAL))
+        setOnClickListener{if(!editing)begin()}
         field.setOnEditorActionListener{_,_,_->finish();true}}
+    private fun paint(k:Float){val idle=Ui.alpha(a.muted,0x70);val lit=Ui.alpha(a.fg,0xB0)
+        ring.setStroke(((1f+.5f*k)*a.resources.displayMetrics.density).toInt().coerceAtLeast(1),androidx.core.graphics.ColorUtils.blendARGB(idle,lit,k))}
     private fun width(w:Int){layoutParams=layoutParams?.apply{width=w};requestLayout()}
     private fun tapAway():TapAway?{var p=parent;while(p!=null&&p !is TapAway)p=p.parent;return p as? TapAway}
-    private fun open(){editing=true;label.visibility=GONE;field.visibility=VISIBLE;field.setText("");width(a.d(200))
-        background=pill(a,false,Ui.alpha(a.fg,0xB0),1.5f)
+    /** The pill widens in its own place to the end of its row (it never drops to the next one), the label gives way to the field. */
+    private fun go(to:Float,room:Int,done:()->Unit){morph?.cancel()
+        val from=open;val w0=width
+        fun apply(k:Float){open=k;paint(k);label.alpha=(1f-k*2f).coerceIn(0f,1f);field.alpha=((k-.35f)/.65f).coerceIn(0f,1f)}
+        if(a.reducedMotion||!isAttachedToWindow||from==to){apply(to);width(room);done();return}
+        morph=ValueAnimator.ofFloat(0f,1f).apply{duration=Motion.STANDARD;interpolator=MotionSpec.enter
+            addUpdateListener{val q=it.animatedValue as Float;val k=from+(to-from)*q;apply(k);width((w0+(room-w0)*q).toInt().coerceAtLeast(1))}
+            addListener(object:android.animation.AnimatorListenerAdapter(){var cancelled=false
+                override fun onAnimationCancel(x:android.animation.Animator){cancelled=true}
+                override fun onAnimationEnd(x:android.animation.Animator){if(!cancelled)done()}})
+            start()}}
+    private fun begin(){editing=true;haptic(a,Haptic.SELECT)
+        field.setText("");field.visibility=VISIBLE
+        val row=parent as? View;val room=((row?.width?:0)-left).coerceAtLeast(width)
         tapAway()?.let{t->t.guard=this;t.away={finish()}}
-        field.post{field.requestFocus();(a.getSystemService(Context.INPUT_METHOD_SERVICE) as InputMethodManager).showSoftInput(field,0)}}
+        // the keyboard comes up with the widening, not after it
+        field.requestFocus();(a.getSystemService(Context.INPUT_METHOD_SERVICE) as InputMethodManager).showSoftInput(field,0)
+        go(1f,room){label.visibility=GONE}}
     fun finish(){if(!editing)return;editing=false
         tapAway()?.let{t->t.guard=null;t.away=null}
-        val typed=field.text.toString();field.clearFocus();field.visibility=GONE;label.visibility=VISIBLE;width(ViewGroup.LayoutParams.WRAP_CONTENT);background=pill(a,false);a.press(this)
+        val typed=field.text.toString();field.clearFocus();label.visibility=VISIBLE
         (a.getSystemService(Context.INPUT_METHOD_SERVICE) as InputMethodManager).hideSoftInputFromWindow(field.windowToken,0)
+        label.measure(MeasureSpec.makeMeasureSpec(0,MeasureSpec.UNSPECIFIED),MeasureSpec.makeMeasureSpec(0,MeasureSpec.UNSPECIFIED))
+        go(0f,label.measuredWidth){field.visibility=GONE;width(ViewGroup.LayoutParams.WRAP_CONTENT)}
         if(typed.isNotBlank())add(typed)}
 }
 
