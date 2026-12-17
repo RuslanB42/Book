@@ -410,13 +410,10 @@ internal class StatisticsScreen(private val a:MainActivity,private val data:JSON
         goalYear=today.year
         fun bind(){box.removeAllViews()
             val list=yearBooks(model,data,today.year);val target=model.target(today.year)
-            val top=a.line().apply{gravity=Gravity.CENTER_VERTICAL;minimumHeight=a.d(38)}
-            top.addView(kicker("Цель на год"),LinearLayout.LayoutParams(0,-2,1f))
-            val expand=FrameLayout(a).apply{isClickable=true;contentDescription="Открыть цель на год";setOnClickListener{openRoad(box,years){bind()}}
+            val expand=FrameLayout(a).apply{minimumWidth=a.d(34);minimumHeight=a.d(34);isClickable=true;contentDescription="Открыть цель на год";setOnClickListener{openRoad(box,years){bind()}}
                 background=GradientDrawable().apply{shape=GradientDrawable.OVAL;setColor(Ui.fill(light))}
                 addView(Glyph(a,"expand",a.fg),FrameLayout.LayoutParams(a.d(15),a.d(15),Gravity.CENTER));a.press(this)}
-            top.addView(expand,LinearLayout.LayoutParams(a.d(34),a.d(34)).apply{marginStart=a.d(10)})
-            box.addView(top)
+            headRow(box,"Цель на год",expand)
             if(list.isEmpty()&&target<=0){space(box,16);box.addView(a.emptyGoal(today.year),LinearLayout.LayoutParams(-1,-2));return}
             val done=list.size;val ms=list.sumOf{it.ms};val hours=ms/3_600_000L
             val rated=list.map{Rating.halves(it.book)/2.0}.filter{it>0}
@@ -452,13 +449,11 @@ internal class StatisticsScreen(private val a:MainActivity,private val data:JSON
         val box=surface(StarRow.starYellow(a),.86f,.1f,.8f)
         fun bind(){box.removeAllViews()
             val y=if(today.year in ys)today.year else ys.first()
-            val top=a.line().apply{gravity=Gravity.CENTER_VERTICAL;minimumHeight=a.d(38)}
-            top.addView(kicker("Тир-лист"),LinearLayout.LayoutParams(0,-2,1f))
             // the same full-screen button as on «Цель на год»
-            top.addView(FrameLayout(a).apply{isClickable=true;contentDescription="Открыть тир-лист";setOnClickListener{box.performClick()}
+            headRow(box,"Тир-лист",FrameLayout(a).apply{minimumWidth=a.d(34);minimumHeight=a.d(34);isClickable=true;contentDescription="Открыть тир-лист";setOnClickListener{box.performClick()}
                 background=GradientDrawable().apply{shape=GradientDrawable.OVAL;setColor(Ui.fill(light))}
-                addView(Glyph(a,"expand",a.fg),FrameLayout.LayoutParams(a.d(15),a.d(15),Gravity.CENTER));a.press(this)},LinearLayout.LayoutParams(a.d(34),a.d(34)))
-            box.addView(top);space(box,8)
+                addView(Glyph(a,"expand",a.fg),FrameLayout.LayoutParams(a.d(15),a.d(15),Gravity.CENTER));a.press(this)})
+            space(box,8)
             val list=Tiers.books(model,y)
             val fit=((a.resources.configuration.screenWidthDp-40-36-24-16)/48).coerceIn(3,8)
             // approved: only the tiers that have books (all five while nothing is rated yet)

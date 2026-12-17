@@ -72,21 +72,22 @@ internal class PeriodPills(private val a:MainActivity,labels:List<String>,select
 /** A card's head: the title at the left and something at the right (a switch, a figure). On a narrow screen, where they
  *  would run into each other, the right one steps down under the title instead of being squeezed against it. */
 internal class HeadRow(private val a:MainActivity,private val left:View,private val right:View):ViewGroup(a){
-    private val gap=a.d(16);private val drop=a.d(12)
-    /** Every card's head is this tall, so the titles of all the cards stand at the same height. */
-    private val tall=a.d(38)
-    private var stacked=false
-    init{addView(left);addView(right)}
+    private val gap=a.d(16);private val drop=a.d(12);private val reach=a.d(10)
+    private var stacked=false;private var rightTop=0
+    init{addView(left);addView(right);clipChildren=false}
+    /** The title always stands at the very top of the card's content, whatever is beside it: a button or a switch is centred on the
+     *  title's line (and may rise a little into the card's padding), so every card's title is at the same place. */
     override fun onMeasure(ws:Int,hs:Int){val w=MeasureSpec.getSize(ws);val any=MeasureSpec.makeMeasureSpec(0,MeasureSpec.UNSPECIFIED)
         left.measure(any,any);right.measure(any,any)
         stacked=left.measuredWidth+gap+right.measuredWidth>w
         if(stacked){left.measure(MeasureSpec.makeMeasureSpec(w,MeasureSpec.AT_MOST),any);right.measure(MeasureSpec.makeMeasureSpec(w,MeasureSpec.AT_MOST),any)
             setMeasuredDimension(w,left.measuredHeight+drop+right.measuredHeight)}
-        else setMeasuredDimension(w,maxOf(left.measuredHeight,right.measuredHeight,tall))}
-    override fun onLayout(changed:Boolean,l:Int,t:Int,r:Int,b:Int){val w=r-l;val h=b-t
-        if(stacked){left.layout(0,0,left.measuredWidth,left.measuredHeight);val y=left.measuredHeight+drop;right.layout(0,y,right.measuredWidth,y+right.measuredHeight)}
-        else{left.layout(0,(h-left.measuredHeight)/2,left.measuredWidth,(h-left.measuredHeight)/2+left.measuredHeight)
-            right.layout(w-right.measuredWidth,(h-right.measuredHeight)/2,w,(h-right.measuredHeight)/2+right.measuredHeight)}}
+        else{val lh=left.measuredHeight;val rh=right.measuredHeight;rightTop=maxOf((lh-rh)/2,-reach)
+            setMeasuredDimension(w,maxOf(lh,rightTop+rh))}}
+    override fun onLayout(changed:Boolean,l:Int,t:Int,r:Int,b:Int){val w=r-l
+        left.layout(0,0,left.measuredWidth,left.measuredHeight)
+        if(stacked){val y=left.measuredHeight+drop;right.layout(0,y,right.measuredWidth,y+right.measuredHeight)}
+        else right.layout(w-right.measuredWidth,rightTop,w,rightTop+right.measuredHeight)}
 }
 
 /** The streak flame (approved look): the classic three-layer flame with a warm halo, a richer outer gradient, light
