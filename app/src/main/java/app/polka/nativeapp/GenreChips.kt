@@ -19,12 +19,12 @@ private fun pill(a:MainActivity,filled:Boolean,edge:Int=Ui.alpha(a.muted,0x70),w
     if(filled)setColor(Ui.pressed(a.light)) else setColor(android.graphics.Color.TRANSPARENT)
     cornerRadius=a.d(18).toFloat();setStroke((a.resources.displayMetrics.density*width).toInt().coerceAtLeast(1),edge)}
 
-/** «Ещё 12» / «Свернуть» under the genres: not a plate but a plain text button with a chevron that turns over as the list opens. */
+/** «Ещё 12» / «Свернуть» after the genres: a plate like the library's filter chips («Статус ⌄»): a chevron after the name, which turns over as the list opens. */
 internal class GenreMore(private val a:MainActivity,private val tap:()->Unit):LinearLayout(a){
     private val label=a.text("",Type.TEXT,a.fg).apply{typeface=PolkaFonts.sans(500);includeFontPadding=false}
-    private val chevron=IconView(a,"chevdown",a.fg)
-    init{orientation=HORIZONTAL;gravity=Gravity.CENTER_VERTICAL;minimumHeight=a.d(36);setPadding(a.d(4),0,a.d(6),0)
-        addView(label);addView(chevron,LayoutParams(a.d(16),a.d(16)).apply{marginStart=a.d(2)})
+    private val chevron=IconView(a,"chevdown",a.muted)
+    init{orientation=HORIZONTAL;gravity=Gravity.CENTER_VERTICAL;minimumHeight=a.d(36);setPadding(a.d(15),0,a.d(10),0);background=pill(a,true,android.graphics.Color.TRANSPARENT)
+        addView(label);addView(chevron,LayoutParams(a.d(16),a.d(16)).apply{marginStart=a.d(4)})
         isClickable=true;isFocusable=true;a.press(this);setOnClickListener{haptic(a,Haptic.SELECT);tap()}}
     /** [n] genres are held back; [open]: they are all in view. */
     fun show(open:Boolean,n:Int){label.text=if(open)"Свернуть" else "Ещё $n"
@@ -49,7 +49,7 @@ internal class OwnGenreChip(private val a:MainActivity,private val add:(String)-
     private fun width(w:Int){layoutParams=layoutParams?.apply{width=w};requestLayout()}
     private fun tapAway():TapAway?{var p=parent;while(p!=null&&p !is TapAway)p=p.parent;return p as? TapAway}
     private fun open(){editing=true;label.visibility=GONE;field.visibility=VISIBLE;field.setText("");width(a.d(200))
-        background=pill(a,true,a.fg,1.5f)
+        background=pill(a,false,Ui.alpha(a.fg,0xB0),1.5f)
         tapAway()?.let{t->t.guard=this;t.away={finish()}}
         field.post{field.requestFocus();(a.getSystemService(Context.INPUT_METHOD_SERVICE) as InputMethodManager).showSoftInput(field,0)}}
     fun finish(){if(!editing)return;editing=false
