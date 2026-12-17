@@ -15,29 +15,34 @@ import android.widget.LinearLayout
 import android.widget.TextView
 
 /** The pill of a tag in its resting look (the fill and the thin edge of an unchosen genre); [edge] and [width] for the one being edited. */
-private fun pill(a:MainActivity,filled:Boolean,edge:Int=Ui.press(a.light),width:Float=1f,dashed:Boolean=false)=GradientDrawable().apply{
+private fun pill(a:MainActivity,filled:Boolean,edge:Int=Ui.alpha(a.muted,0x70),width:Float=1f)=GradientDrawable().apply{
     if(filled)setColor(Ui.pressed(a.light)) else setColor(android.graphics.Color.TRANSPARENT)
-    val px=(a.resources.displayMetrics.density*width).toInt().coerceAtLeast(1)
-    cornerRadius=a.d(18).toFloat();if(dashed)setStroke(px,edge,a.d(5).toFloat(),a.d(4).toFloat()) else setStroke(px,edge)}
+    cornerRadius=a.d(18).toFloat();setStroke((a.resources.displayMetrics.density*width).toInt().coerceAtLeast(1),edge)}
 
-/** «Ещё 12» / «Свернуть» next to the genres: a pill with a dashed edge, the height of a genre but not one. */
-internal class GenreMore(private val a:MainActivity,private val tap:()->Unit):TextView(a){
-    init{gravity=Gravity.CENTER;textSize=Type.TEXT;typeface=PolkaFonts.sans(500);setTextColor(a.muted);includeFontPadding=false;height=a.d(36);setPadding(a.d(15),0,a.d(15),0)
-        background=pill(a,false,dashed=true);isClickable=true;isFocusable=true;a.press(this);setOnClickListener{haptic(a,Haptic.SELECT);tap()}}
+/** «Ещё 12» / «Свернуть» under the genres: not a plate but a plain text button with a chevron that turns over as the list opens. */
+internal class GenreMore(private val a:MainActivity,private val tap:()->Unit):LinearLayout(a){
+    private val label=a.text("",Type.TEXT,a.fg).apply{typeface=PolkaFonts.sans(500);includeFontPadding=false}
+    private val chevron=IconView(a,"chevdown",a.fg)
+    init{orientation=HORIZONTAL;gravity=Gravity.CENTER_VERTICAL;minimumHeight=a.d(36);setPadding(a.d(4),0,a.d(6),0)
+        addView(label);addView(chevron,LayoutParams(a.d(16),a.d(16)).apply{marginStart=a.d(2)})
+        isClickable=true;isFocusable=true;a.press(this);setOnClickListener{haptic(a,Haptic.SELECT);tap()}}
+    /** [n] genres are held back; [open]: they are all in view. */
+    fun show(open:Boolean,n:Int){label.text=if(open)"Свернуть" else "Ещё $n"
+        val to=if(open)180f else 0f;if(a.reducedMotion||!isAttachedToWindow)chevron.rotation=to else chevron.animate().rotation(to).setDuration(Motion.STANDARD).setInterpolator(MotionSpec.enter).start()}
 }
 
 /**
- * «Свой жанр»: a pill like the genres around it. A tap turns it into a field in the same place with a clear edge; the keyboard's
+ * «Свой жанр»: an outlined pill with a plus, the height of a genre but empty inside, so it reads as an action. A tap turns it into a field in the same place with a clear edge; the keyboard's
  * «Готово», or a tap anywhere else, puts the typed name in (the pill goes back to its label); left empty it goes back as it was.
  */
 internal class OwnGenreChip(private val a:MainActivity,private val add:(String)->Unit):FrameLayout(a){
-    private val label=TextView(a).apply{text="+ Свой жанр";gravity=Gravity.CENTER;textSize=Type.TEXT;typeface=PolkaFonts.sans(500);setTextColor(a.muted);includeFontPadding=false;setPadding(a.d(15),0,a.d(15),0)}
+    private val label=TextView(a).apply{text="+ Свой жанр";gravity=Gravity.CENTER;textSize=Type.TEXT;typeface=PolkaFonts.sans(500);setTextColor(a.fg);includeFontPadding=false;setPadding(a.d(15),0,a.d(15),0)}
     private val field=EditText(a).apply{typeface=PolkaFonts.sans(500);textSize=Type.TEXT;setTextColor(a.fg);setHint("Название");setHintTextColor(Ui.alpha(a.muted,0x88));background=null;includeFontPadding=false
         setPadding(a.d(14),0,a.d(14),0);isSingleLine=true;gravity=Gravity.CENTER_VERTICAL;visibility=GONE
         imeOptions=EditorInfo.IME_ACTION_DONE or EditorInfo.IME_FLAG_NO_EXTRACT_UI
         inputType=android.text.InputType.TYPE_CLASS_TEXT or android.text.InputType.TYPE_TEXT_FLAG_CAP_SENTENCES}
     private var editing=false
-    init{background=pill(a,false,dashed=true);isClickable=true;isFocusable=true;a.press(this)
+    init{background=pill(a,false);isClickable=true;isFocusable=true;a.press(this)
         addView(label,LayoutParams(-2,a.d(36),Gravity.CENTER));addView(field,LayoutParams(-1,a.d(36),Gravity.CENTER))
         setOnClickListener{if(!editing)open()}
         field.setOnEditorActionListener{_,_,_->finish();true}}
@@ -49,7 +54,7 @@ internal class OwnGenreChip(private val a:MainActivity,private val add:(String)-
         field.post{field.requestFocus();(a.getSystemService(Context.INPUT_METHOD_SERVICE) as InputMethodManager).showSoftInput(field,0)}}
     fun finish(){if(!editing)return;editing=false
         tapAway()?.let{t->t.guard=null;t.away=null}
-        val typed=field.text.toString();field.clearFocus();field.visibility=GONE;label.visibility=VISIBLE;width(ViewGroup.LayoutParams.WRAP_CONTENT);background=pill(a,false,dashed=true);a.press(this)
+        val typed=field.text.toString();field.clearFocus();field.visibility=GONE;label.visibility=VISIBLE;width(ViewGroup.LayoutParams.WRAP_CONTENT);background=pill(a,false);a.press(this)
         (a.getSystemService(Context.INPUT_METHOD_SERVICE) as InputMethodManager).hideSoftInputFromWindow(field.windowToken,0)
         if(typed.isNotBlank())add(typed)}
 }

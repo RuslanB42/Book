@@ -102,12 +102,12 @@ fun MainActivity.metadataEditor(book:JSONObject) {
             if(users.isEmpty())go() else confirm("Удалить жанр «$n»?","Он пропадёт и у других книг: ${users.size}."){go()}}
         fun chipFor(n:String):ReviewChip=chips.getOrPut(n){ReviewChip(act,n,n in chosen){c->toggled(n,c)}.apply{control=true;mark=n in found
             if(n in Genres.custom(act,comic))onRemove={drop(n)}}}
-        var tailN=0;var moreRef:TextView?=null
-        val moreChip=GenreMore(this){fold.setOpen(!fold.isOpen,true);moreRef?.text=if(fold.isOpen)"Свернуть" else "Ещё $tailN"}
+        var tailN=0;var moreRef:GenreMore?=null
+        val moreChip=GenreMore(this){fold.setOpen(!fold.isOpen,true);moreRef?.show(fold.isOpen,tailN)}
         moreRef=moreChip;moreChip.visibility=View.GONE
         fold.onFold={n->tailN=n;moreChip.visibility=if(n==0)View.GONE else View.VISIBLE
             if(n==0&&fold.isOpen)fold.setOpen(false,false)
-            if(n>0)moreChip.text=if(fold.isOpen)"Свернуть" else "Ещё $n"}
+            if(n>0)moreChip.show(fold.isOpen,n)}
         val own=OwnGenreChip(this){typed->
             val n=Genres.addCustom(act,comic,typed)
             if(n!=null&&n !in chosen){added.add(n)
