@@ -1,6 +1,5 @@
 package app.polka.nativeapp
 
-import android.app.AlertDialog
 import android.content.*
 import android.view.*
 import android.widget.*
@@ -12,9 +11,10 @@ fun MainActivity.ratingStars(book:JSONObject,onChange:(Int)->Unit):View {
     return NativeRating(this,Rating.halves(book),true,changed=onChange)
 
 }
-/** «Данные книги»: a live cover preview on top, grouped borderless fields on floating cards, one primary action. */
+/** «Данные книги», a page of its own: a live cover preview on top, grouped borderless fields on floating cards, «Сохранить» pinned at the bottom. */
 fun MainActivity.metadataEditor(book:JSONObject) {
-    val box=TapAway(this).apply{clipChildren=false;clipToPadding=false;setPadding(0,d(4),0,d(8))}; val fields=linkedMapOf<String,EditText>()
+    if(metaPage!=null)return
+    val box=TapAway(this).apply{clipChildren=false;clipToPadding=false}; val fields=linkedMapOf<String,EditText>()
     // The preview is a copy: typing changes the typeset cover instantly, nothing is stored until «Сохранить».
     val preview=book.copyJson()
     val coverBox=FrameLayout(this).apply{clipChildren=false;clipToPadding=false}
@@ -128,9 +128,7 @@ fun MainActivity.metadataEditor(book:JSONObject) {
     gap()
     val about=card();field(about,"annotation","Аннотация","О чём эта книга",true);box.addView(about)
     val error=text("",Type.SECONDARY,Ui.danger(light)).apply{visibility=View.GONE;setPadding(d(4),d(10),0,0)}; box.addView(error)
-    var sheet:AlertDialog?=null
-    space(box,20)
-    box.addView(button("Сохранить",true) {
+    val save=button("Сохранить",true) {
         if(fields.getValue("title").text.isBlank()) { error.text="Укажите название"; error.visibility=View.VISIBLE; fields.getValue("title").requestFocus(); return@button }
         val updated=book.copyJson(); fields.forEach { (k,f) -> val v=f.text.toString().trim(); when(k) { "authors" -> updated.put(k,JSONArray(v.split(Regex("[,;]")).map { it.trim() }.filter { it.isNotBlank() })); "seriesNo" -> updated.put(k,v.replace(',','.').toDoubleOrNull() ?: 0.0); else->updated.put(k,v) } }
         // the codes the book came with stay while their genre is still chosen; a new genre is kept by its name
@@ -138,10 +136,28 @@ fun MainActivity.metadataEditor(book:JSONObject) {
         // saved by the reader: what the app found is now his, and is not looked for again
         updated.remove("genresAuto");if(chosen.isEmpty()&&had.isEmpty())updated.put("genreTried",System.currentTimeMillis()) else if(!updated.has("genreTried")||updated.optLong("genreTried")==0L)updated.put("genreTried",System.currentTimeMillis())
         preview.optJSONObject("cover")?.let{ if(it.toString()!=book.optJSONObject("cover")?.toString()) updated.put("cover",it).put("coverChanged",true) }
-        updated.put("modifiedAt",System.currentTimeMillis()); saveBook(updated) { sheet?.dismiss() }
-    }.apply{elevation=d(16).toFloat();noNativeShadow(this)},LinearLayout.LayoutParams(-1,d(52))) // above the cards (they are raised): their drawn shade must not fall on it
-    sheet=dialog().setTitle("Данные книги").setView(box).setTall(true).show()
+        updated.put("modifiedAt",System.currentTimeMillis()); saveBook(updated) { closeMetadata() }
+    }
+    // the editor is a page of its own: a head with «назад» and the title, the fields scrolling, and «Сохранить» pinned under them
+    val extra=maxOf(0,(resources.configuration.screenWidthDp-640)/2)
+    val scroll=ScrollView(this).apply{isVerticalScrollBarEnabled=false;clipToPadding=false;addView(box)}
+    val head=line().apply{gravity=Gravity.CENTER_VERTICAL}
+    head.addView(backButton("Назад"){closeMetadata()},LinearLayout.LayoutParams(d(Size.TOUCH),d(Size.TOUCH)))
+    head.addView(text("Данные книги",Type.H1,fg,true,serif=true).apply{gravity=Gravity.CENTER;maxLines=1},LinearLayout.LayoutParams(0,-2,1f))
+    head.addView(View(this),LinearLayout.LayoutParams(d(46),d(46)))
+    val foot=column().apply{setBackgroundColor(bg)}
+    foot.addView(View(this).apply{setBackgroundColor(Ui.line(light))},LinearLayout.LayoutParams(-1,1))
+    foot.addView(save,LinearLayout.LayoutParams(-1,d(52)).apply{topMargin=d(10);leftMargin=d(16+extra);rightMargin=d(16+extra)})
+    val page=column().apply{setBackgroundColor(bg);elevation=d(24).toFloat();isClickable=true}
+    page.addView(head,LinearLayout.LayoutParams(-1,-2));page.addView(scroll,LinearLayout.LayoutParams(-1,0,1f));page.addView(foot,LinearLayout.LayoutParams(-1,-2))
+    // the keyboard lifts the pinned button with it, and the fields scroll into the room that is left
+    followInsets(page){i->page.setPadding(i.left,i.top+d(8),i.right,0);box.setPadding(d(16+extra),d(4),d(16+extra),d(20));foot.setPadding(0,0,0,d(10)+i.bottom)}
+    root.addView(page,FrameLayout.LayoutParams(-1,-1));metaPage=page
+    Depth(this,page).enter()
 }
+/** Closes the data editor: the keyboard goes first, then the page folds away. */
+internal fun MainActivity.closeMetadata(){val p=metaPage?:return;metaPage=null;hideKeyboard(p);Depth(this,p).leave{root.removeView(p)}}
+internal fun MainActivity.hideKeyboard(v:View){v.clearFocus();(getSystemService(Context.INPUT_METHOD_SERVICE) as android.view.inputmethod.InputMethodManager).hideSoftInputFromWindow(v.windowToken,0)}
 /** What can be done with a book: as a sheet (from the library), or as the «⋯» menu of its card (without «О книге»,
  *  and without the shelf and rating, which are set right on the card). */
 private fun MainActivity.bookActionItems(book:JSONObject,fromDetail:Boolean):List<ButtonMenu.Item>{

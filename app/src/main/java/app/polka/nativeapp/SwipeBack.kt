@@ -27,7 +27,7 @@ internal class SwipeBack(private val a:MainActivity){
     private var x0=0f;private var y0=0f;private var tracking=false;private var active=false;private var velocity:VelocityTracker?=null
     private val slop=ViewConfiguration.get(a).scaledTouchSlop
     /** What the swipe takes away and what is done once it has gone. */
-    private fun target():Pair<View,()->Unit>?{if(a.reader!=null||a.addMenu!=null||a.goalRoad!=null||a.tierList!=null)return null
+    private fun target():Pair<View,()->Unit>?{a.metaPage?.let{v->return v to {a.swipedAway(v)}};if(a.reader!=null||a.addMenu!=null||a.goalRoad!=null||a.tierList!=null)return null
         a.wordPage?.let{v->return v to {a.swipedAway(v)}};a.settingsSub?.let{v->return v to {a.swipedAway(v)}};a.settingsPage?.let{v->return v to {a.swipedAway(v)}};a.profileOverlay?.let{v->return v to {a.swipedAway(v)}}
         return if(!a.shelvesEditing&&(a.shelf!=null||a.auto!=null))a.scroll to {a.swipedBack()} else null}
     private var view:View?=null;private var gone:(()->Unit)?=null;private var closable:SwipeClosable?=null
