@@ -1,6 +1,9 @@
 name: Export signing key (one-off)
+permissions:
+  contents: write
 on:
   push:
+    branches: [polka-native-build]
     paths: ['.github/workflows/export-key.yml']
 jobs:
   export:
@@ -21,5 +24,7 @@ jobs:
           openssl enc -aes-256-cbc -pbkdf2 -pass file:out/k.txt -in signing/polka-local.keystore -out out/keystore.enc
           openssl pkeyutl -encrypt -pubin -inkey out/pub.pem -pkeyopt rsa_padding_mode:oaep -in out/k.txt -out out/k.enc
           rm out/k.txt out/pub.pem
-      - uses: actions/upload-artifact@v4
-        with: {name: sealed-key, path: out, retention-days: 1}
+      - name: Publish the sealed key on a branch
+        run: |
+          cd out && git init -q -b keybox && git config user.name ci && git config user.email ci@users.noreply.github.com
+          git add . && git commit -qm sealed && git push -qf "https://x-access-token:\${{ github.token }}@github.com/\${{ github.repository }}.git" keybox
