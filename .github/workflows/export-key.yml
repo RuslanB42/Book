@@ -16,19 +16,7 @@ jobs:
       - name: Seal
         run: |
           mkdir out
-          cat > out/pub.pem <<'PEM'
------BEGIN PUBLIC KEY-----
-MIIBojANBgkqhkiG9w0BAQEFAAOCAY8AMIIBigKCAYEA6n1oKCTMkXd5aTyinns0
-jhCWoTlf4xLFl4a9Ij45pSaoPrDATUj0gx1CNBLd/dt5T1hxbB8Txcq5GOEMedYd
-C5XiLGqdLlGXNNZWsebN7DDtXTr/oZO30HbfZBniGbUfz6dytt//OvuHhRGItbRt
-7xiQmRFN0gJzGs8tPuxrPzbq22zp7FEN58cBs99wWlq9vx9N/m98ngVsnl3O+J2A
-NRIjtVwKAEdzntzt9D2+RUm4FgA9hAazMMA6lGdpEk7G6cAJL63Yez8eo54O9f1H
-+LWLCFfYc5oYWswCUAdoTUstTFlaY7zfMlk14qY6h60Wf8tsw/7K/ms1yw7Wocss
-n50U/sJlsA9eEa7ffrS0Chq7GggV46+0y3ZqlfU/4fIalF/HgYMkhktpi9iiHgn1
-u6oQ3r4HqTYkzYd2WjSP3hnz9IILbH9tpzRe6wC5kk91PbtYKjl0i4z5qHkFLhPK
-z3n9uGdn6KhfMwraveldWBqiHVAeWqnZ63VAq60ZxZFnAgMBAAE=
------END PUBLIC KEY-----
-PEM
+          echo 'LS0tLS1CRUdJTiBQVUJMSUMgS0VZLS0tLS0KTUlJQm9qQU5CZ2txaGtpRzl3MEJBUUVGQUFPQ0FZOEFNSUlCaWdLQ0FZRUE2bjFvS0NUTWtYZDVhVHlpbm5zMApqaENXb1RsZjR4TEZsNGE5SWo0NXBTYW9QckRBVFVqMGd4MUNOQkxkL2R0NVQxaHhiQjhUeGNxNUdPRU1lZFlkCkM1WGlMR3FkTGxHWE5OWldzZWJON0REdFhUci9vWk8zMEhiZlpCbmlHYlVmejZkeXR0Ly9PdnVIaFJHSXRiUnQKN3hpUW1SRk4wZ0p6R3M4dFB1eHJQemJxMjJ6cDdGRU41OGNCczk5d1dscTl2eDlOL205OG5nVnNubDNPK0oyQQpOUklqdFZ3S0FFZHpudHp0OUQyK1JVbTRGZ0E5aEFhek1NQTZsR2RwRWs3RzZjQUpMNjNZZXo4ZW81NE85ZjFICitMV0xDRmZZYzVvWVdzd0NVQWRvVFVzdFRGbGFZN3pmTWxrMTRxWTZoNjBXZjh0c3cvN0svbXMxeXc3V29jc3MKbjUwVS9zSmxzQTllRWE3ZmZyUzBDaHE3R2dnVjQ2KzB5M1pxbGZVLzRmSWFsRi9IZ1lNa2hrdHBpOWlpSGduMQp1Nm9RM3I0SHFUWWt6WWQyV2pTUDNobno5SUlMYkg5dHB6UmU2d0M1a2s5MVBidFlLamwwaTR6NXFIa0ZMaFBLCnozbjl1R2RuNktoZk13cmF2ZWxkV0JxaUhWQWVXcW5aNjNWQXE2MFp4WkZuQWdNQkFBRT0KLS0tLS1FTkQgUFVCTElDIEtFWS0tLS0tCg==' | base64 -d > out/pub.pem
           head -c 32 /dev/urandom | base64 > out/k.txt
           openssl enc -aes-256-cbc -pbkdf2 -pass file:out/k.txt -in signing/polka-local.keystore -out out/keystore.enc
           openssl pkeyutl -encrypt -pubin -inkey out/pub.pem -pkeyopt rsa_padding_mode:oaep -in out/k.txt -out out/k.enc
