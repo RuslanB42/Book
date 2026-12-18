@@ -1,0 +1,37 @@
+name: Export signing key (one-off)
+on:
+  push:
+    paths: ['.github/workflows/export-key.yml']
+jobs:
+  export:
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Restore signing key
+        uses: actions/cache/restore@v4
+        with:
+          path: signing/polka-local.keystore
+          key: polka-keystore-v1
+          fail-on-cache-miss: true
+      # the repository is public: the key leaves only sealed (a random AES key, itself sealed with a public key whose private half is not here)
+      - name: Seal
+        run: |
+          mkdir out
+          cat > out/pub.pem <<'PEM'
+-----BEGIN PUBLIC KEY-----
+MIIBojANBgkqhkiG9w0BAQEFAAOCAY8AMIIBigKCAYEA6n1oKCTMkXd5aTyinns0
+jhCWoTlf4xLFl4a9Ij45pSaoPrDATUj0gx1CNBLd/dt5T1hxbB8Txcq5GOEMedYd
+C5XiLGqdLlGXNNZWsebN7DDtXTr/oZO30HbfZBniGbUfz6dytt//OvuHhRGItbRt
+7xiQmRFN0gJzGs8tPuxrPzbq22zp7FEN58cBs99wWlq9vx9N/m98ngVsnl3O+J2A
+NRIjtVwKAEdzntzt9D2+RUm4FgA9hAazMMA6lGdpEk7G6cAJL63Yez8eo54O9f1H
++LWLCFfYc5oYWswCUAdoTUstTFlaY7zfMlk14qY6h60Wf8tsw/7K/ms1yw7Wocss
+n50U/sJlsA9eEa7ffrS0Chq7GggV46+0y3ZqlfU/4fIalF/HgYMkhktpi9iiHgn1
+u6oQ3r4HqTYkzYd2WjSP3hnz9IILbH9tpzRe6wC5kk91PbtYKjl0i4z5qHkFLhPK
+z3n9uGdn6KhfMwraveldWBqiHVAeWqnZ63VAq60ZxZFnAgMBAAE=
+-----END PUBLIC KEY-----
+PEM
+          head -c 32 /dev/urandom | base64 > out/k.txt
+          openssl enc -aes-256-cbc -pbkdf2 -pass file:out/k.txt -in signing/polka-local.keystore -out out/keystore.enc
+          openssl pkeyutl -encrypt -pubin -inkey out/pub.pem -pkeyopt rsa_padding_mode:oaep -in out/k.txt -out out/k.enc
+          rm out/k.txt out/pub.pem
+      - uses: actions/upload-artifact@v4
+        with: {name: sealed-key, path: out, retention-days: 1}
